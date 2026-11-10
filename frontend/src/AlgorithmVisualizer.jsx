@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import './AlgorithmVisualizer.css';
-import { detectAlgorithm } from "./algorithmDetector";
+import { detectAlgorithm } from "./codeAnalyzer";
 import { algorithmSummaries, categoryOrder } from "./algorithmSummaries";
 import { blind75Mapping, toVisualizerKey } from "./algorithmNames";
 
@@ -3949,8 +3949,6 @@ const generateMaxProductSubarraySteps = (nums) => {
   let maxProduct = nums[0];
   let currentMax = nums[0];
   let currentMin = nums[0];
-  let maxStart = 0;
-  let maxEnd = 0;
 
   steps.push({
     array: nums,
@@ -3999,7 +3997,6 @@ const generateMaxProductSubarraySteps = (nums) => {
 
     if (currentMax > maxProduct) {
       maxProduct = currentMax;
-      maxEnd = i;
 
       steps.push({
         array: nums,
@@ -4635,9 +4632,10 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
     const result = detectAlgorithm(userCode);
     setDetected(result);
 
-    // Auto-select algorithm if matched
-    if (result.algorithmKey) {
-      selectAlgorithm(result.algorithmKey);
+    // Auto-select the detected algorithm. selectAlgorithm maps analyzer keys
+    // (e.g. 'two-sum') to visualizer keys through toVisualizerKey.
+    if (result.key) {
+      selectAlgorithm(result.key);
     }
   };
 
@@ -4676,7 +4674,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
         variables: { slow, fast, 'slow value': arr[slow], 'fast value': arr[fast] },
         operations: { steps: stepCount },
         phase: meeting ? 'Cycle Found!' : `Step ${stepCount}`,
-        insight: meeting ? `Pointers met at index ${slow} — this confirms a cycle.` : `Fast gains on slow. If there\'s a cycle, they must eventually meet.`,
+        insight: meeting ? `Pointers met at index ${slow} — this confirms a cycle.` : `Fast gains on slow. If there's a cycle, they must eventually meet.`,
         found: meeting
       });
       if (meeting) return steps;
@@ -6307,21 +6305,23 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
                 <span className="detection-icon">
                   {detected.confidence > 80 ? '✅' : detected.confidence > 60 ? '✓' : '⚠️'}
                 </span>
-                <strong className="detection-name">{detected.name}</strong>
+                <strong className="detection-name">{detected.name || 'No confident match'}</strong>
               </div>
-              <div className="detection-confidence-row">
-                <strong>Confidence:</strong>
-                <span className={`confidence-badge ${detected.confidence > 80 ? 'conf-high' : detected.confidence > 60 ? 'conf-medium' : 'conf-low'}`}>
-                  {detected.confidence}%
-                </span>
-              </div>
+              {detected.key && (
+                <div className="detection-confidence-row">
+                  <strong>Confidence:</strong>
+                  <span className={`confidence-badge ${detected.confidence > 80 ? 'conf-high' : detected.confidence > 60 ? 'conf-medium' : 'conf-low'}`}>
+                    {detected.confidence}%
+                  </span>
+                </div>
+              )}
               <div className="detection-explanation">{detected.explanation}</div>
-              {detected.allMatches && detected.allMatches.length > 1 && (
+              {detected.alternatives.length > 0 && (
                 <div className="detection-others">
                   <strong>Other possibilities:</strong>
                   <div className="match-tags">
-                    {detected.allMatches.slice(1).map((match, idx) => (
-                      <span key={idx} className="match-tag">{match.name}</span>
+                    {detected.alternatives.map((match) => (
+                      <span key={match.key} className="match-tag">{match.name}</span>
                     ))}
                   </div>
                 </div>
