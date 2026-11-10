@@ -22,6 +22,16 @@ const run = (key, raw) => {
     atNeg?.description.startsWith(expected), `got "${atNeg?.description}", expected it to start with "${expected}"`);
 }
 
+// Dijkstra: a weight of 0 is a real weight; only a missing weight defaults to 1.
+{
+  const steps = run('dijkstra', { graph: '0-1:0, 1-2:4, 0-2:5, 2-3', start: '0' });
+  const { distances } = steps[steps.length - 1];
+  const got = JSON.stringify(distances);
+  check('Dijkstra keeps 0 weights and defaults missing weights to 1',
+    distances['1'] === 0 && distances['2'] === 4 && distances['3'] === 5,
+    `final distances ${got}, expected {0:0, 1:0, 2:4, 3:5}`);
+}
+
 if (failures.length) {
   console.log(`\n${failures.length} generator test(s) failed`);
   process.exit(1);

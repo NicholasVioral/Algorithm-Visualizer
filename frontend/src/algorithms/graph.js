@@ -176,7 +176,9 @@ export const generateDijkstraSteps = (edges, start) => {
   edges.forEach(edge => {
     const [connection, weight] = edge.split(':');
     const [from, to] = connection.split('-').map(s => s.trim());
-    const w = parseInt(weight) || 1;
+    // Default to 1 only when no weight is given; 0 is a valid weight.
+    const parsedWeight = parseInt(weight);
+    const w = Number.isNaN(parsedWeight) ? 1 : parsedWeight;
 
     if (!graph[from]) graph[from] = [];
     if (!graph[to]) graph[to] = [];

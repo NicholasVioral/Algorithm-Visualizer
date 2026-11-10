@@ -496,7 +496,7 @@ const NewVisualizer = ({ data, onBack }) => {
                               strokeWidth="4"
                             />
                             {/* Edge weight for Dijkstra */}
-                            {typeof neighbor === 'object' && neighbor.weight && (() => {
+                            {typeof neighbor === 'object' && neighbor.weight !== undefined && (() => {
                               // Nudge the label sideways off the edge's midpoint so it
                               // doesn't sit on the line or on a node's distance label.
                               const a = nodePositions[node], b = nodePositions[neighborNode];
