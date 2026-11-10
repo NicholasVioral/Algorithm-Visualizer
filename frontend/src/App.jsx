@@ -3,6 +3,7 @@ import LandingPage from "./LandingPage";
 import AlgorithmVisualizer from "./AlgorithmVisualizer";
 import NewVisualizer from "./NewVisualizer";
 import CodeExplainer from "./CodeExplainer";
+import { toVisualizerKey } from "./algorithmNames";
 import './App.css';
 
 function App() {
@@ -21,7 +22,11 @@ function App() {
     setVisualizationData(null);
   };
 
-  const handleAlgorithmDetected = (algorithm) => {
+  const handleAlgorithmDetected = (detectedKey) => {
+    // The analyzer uses Blind 75 style keys (e.g. 'two-sum'); the setup
+    // screen uses visualizer keys (e.g. 'twosum').
+    const algorithm = toVisualizerKey(detectedKey);
+    if (!algorithm) return;
     setSelectedAlgorithm(algorithm);
     setCurrentView('setup');
     setTimeout(() => {

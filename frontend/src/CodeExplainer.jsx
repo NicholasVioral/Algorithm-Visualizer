@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { detectAlgorithm } from './codeAnalyzer';
+import { toVisualizerKey } from './algorithmNames';
 import './CodeExplainer.css';
 
 const CodeExplainer = ({ onAlgorithmDetected }) => {
@@ -152,12 +153,16 @@ const CodeExplainer = ({ onAlgorithmDetected }) => {
                   </div>
                 )}
 
-                <button
-                  className="use-algorithm-btn"
-                  onClick={handleUseAlgorithm}
-                >
-                  Visualize This Algorithm →
-                </button>
+                {toVisualizerKey(suggestedAlgorithm) ? (
+                  <button
+                    className="use-algorithm-btn"
+                    onClick={handleUseAlgorithm}
+                  >
+                    Visualize This Algorithm →
+                  </button>
+                ) : (
+                  <p className="no-visualizer-note">There's no visualizer for this algorithm yet.</p>
+                )}
               </div>
             )}
 
