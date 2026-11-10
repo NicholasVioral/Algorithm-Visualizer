@@ -807,12 +807,14 @@ export const generateMaxProductSubarraySteps = (nums) => {
 
   for (let i = 1; i < nums.length; i++) {
     const num = nums[i];
-    const tempMax = currentMax;
+    // Values from before this step; the step text shows the calculation with these.
+    const prevMax = currentMax;
+    const prevMin = currentMin;
 
     // If current number is negative, swap max and min
-    const candidates = [num, num * currentMax, num * currentMin];
+    const candidates = [num, num * prevMax, num * prevMin];
     currentMax = Math.max(...candidates);
-    currentMin = Math.min(num, num * tempMax, num * currentMin);
+    currentMin = Math.min(...candidates);
 
     steps.push({
       array: nums,
@@ -822,9 +824,11 @@ export const generateMaxProductSubarraySteps = (nums) => {
       currentMin,
       maxProduct,
       candidates,
-      description: `At ${num}: max(${num}, ${num}×${tempMax}, ${num}×${currentMin})`,
+      description: `At ${num}: max(${num}, ${num}×${prevMax}, ${num}×${prevMin}) = ${currentMax}, min = ${currentMin}`,
       variables: {
         'current': num,
+        'previous max': prevMax,
+        'previous min': prevMin,
         'candidates': candidates.join(', '),
         'new max': currentMax,
         'new min': currentMin
