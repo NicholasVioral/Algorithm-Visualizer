@@ -45,9 +45,9 @@ The app starts on **http://localhost:5173** (or another port if 5173 is busy).
 
 ### Code Analyzer
 
-1. Click the **"🤖 AI Code Analyzer"** tab
+1. Click the **"🔍 Code Analyzer"** tab
 2. Paste your algorithm code (or click **Load Example**)
-3. Click **"✨ Analyze with AI"**
+3. Click **"🔍 Detect Algorithm"**
 4. Review the detected algorithm, confidence, alternatives, and explanation
 5. Click **"Visualize This Algorithm →"** to open it in the visualizer
 

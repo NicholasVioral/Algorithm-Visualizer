@@ -151,6 +151,42 @@ const NewVisualizer = ({ data, onBack }) => {
     setIsPlaying(lastStep > 0);
   };
 
+  const goToStep = (step) => setCurrentStep(Math.max(0, Math.min(lastStep, step)));
+
+  // Keyboard shortcuts: ←/→ step, Space play/pause, Home/End first/last step.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target;
+      const tag = target?.tagName;
+      // Leave typing alone, and let a focused slider handle its own arrow/Home/End keys.
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      if (tag === 'INPUT' && target.type !== 'range') return;
+      if (tag === 'INPUT' && e.key !== ' ') return;
+
+      switch (e.key) {
+        case 'ArrowLeft': goToStep(currentStep - 1); break;
+        case 'ArrowRight': goToStep(currentStep + 1); break;
+        case 'Home': goToStep(0); break;
+        case 'End': goToStep(lastStep); break;
+        case ' ': togglePlay(); break;
+        default: return;
+      }
+      e.preventDefault();
+    };
+    // A focused button would also "click" on Space keyup; cancel that so
+    // Space always means play/pause.
+    const onKeyUp = (e) => {
+      if (e.key === ' ' && e.target?.tagName === 'BUTTON') e.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  });
+
   const currentState = steps[currentStep] || {};
   const barScale = computeBarScale(currentState.array || []);
   const graphLayout = currentState.graph
@@ -1366,6 +1402,21 @@ const NewVisualizer = ({ data, onBack }) => {
 
       {/* Controls */}
       <div className="viz-controls">
+        <div className="step-scrubber">
+          <input
+            type="range"
+            className="step-slider"
+            min={0}
+            max={lastStep}
+            value={currentStep}
+            onChange={(e) => goToStep(Number(e.target.value))}
+            aria-label="Jump to step"
+          />
+          <span className="step-scrubber-label">
+            step {currentStep + 1} / {steps.length}
+          </span>
+        </div>
+
         <button
           className="control-btn"
           onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
@@ -1408,6 +1459,10 @@ const NewVisualizer = ({ data, onBack }) => {
         >
           ↺ Reset
         </button>
+
+        <p className="shortcut-hint">
+          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play/pause · <kbd>Home</kbd> <kbd>End</kbd> first/last
+        </p>
       </div>
     </div>
   );

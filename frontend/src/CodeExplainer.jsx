@@ -60,8 +60,8 @@ const CodeExplainer = ({ onAlgorithmDetected }) => {
   return (
     <div className="code-explainer">
       <div className="explainer-header">
-        <h2>🤖 AI Code Analyzer</h2>
-        <p>Paste your code and let AI explain it and suggest which algorithm to visualize!</p>
+        <h2>🔍 Code Analyzer</h2>
+        <p>Paste your code to detect which algorithm it implements, then open it in the visualizer.</p>
       </div>
 
       <div className="explainer-content">
@@ -96,7 +96,7 @@ const CodeExplainer = ({ onAlgorithmDetected }) => {
                 Analyzing...
               </>
             ) : (
-              '✨ Analyze with AI'
+              '🔍 Detect Algorithm'
             )}
           </button>
         </div>
@@ -168,7 +168,7 @@ const CodeExplainer = ({ onAlgorithmDetected }) => {
 
             {explanation && (
               <div className="explanation-section">
-                <h3>📝 AI Explanation</h3>
+                <h3>📝 Why This Match</h3>
                 <div className="explanation-text">
                   {explanation}
                 </div>
@@ -180,7 +180,7 @@ const CodeExplainer = ({ onAlgorithmDetected }) => {
         {!loading && !explanation && !error && (
           <div className="empty-state">
             <div className="empty-icon">💡</div>
-            <p>Paste your algorithm code above and click "Analyze with AI" to get started</p>
+            <p>Paste your algorithm code above and click "Detect Algorithm" to get started</p>
           </div>
         )}
       </div>
