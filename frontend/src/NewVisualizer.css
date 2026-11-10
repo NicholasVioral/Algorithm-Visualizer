@@ -424,7 +424,8 @@
 /* Array Bars */
 .array-bar {
   width: 80px;
-  min-height: 60px;
+  min-height: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2426,3 +2427,126 @@
 
 .pal-result strong { color: #34d399; }
 .pal-length { color: rgba(255,255,255,0.45); font-size: 0.85rem; }
+
+/* ── Bar chart scaling (heights come from computeBarScale in NewVisualizer.jsx) ── */
+
+/* Very short bars: a thick border would swallow the whole bar */
+.array-bar.bar-thin {
+  border-width: 1px;
+  border-radius: 0.25rem;
+}
+
+/* Number shown next to a bar that is too short to hold it */
+.bar-value-outside {
+  font-size: 1rem;
+  line-height: 1.2;
+  padding: 0.15rem 0;
+}
+
+/* Column with a positive zone, a zero baseline, and a negative zone */
+.bar-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bar-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bar-zone-positive {
+  justify-content: flex-end;
+}
+
+.bar-zone-negative {
+  justify-content: flex-start;
+}
+
+/* Zero line; extends into the gap so neighbouring segments join up */
+.bar-baseline {
+  width: calc(100% + 1.5rem);
+  height: 2px;
+  background: rgba(220, 225, 240, 0.55);
+}
+
+.has-negative .bar-zone-positive .array-bar {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Negative bars hang down from the baseline */
+.array-bar.bar-negative {
+  border-style: dashed;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.array-bar.bar-normal.bar-negative {
+  background: linear-gradient(0deg, rgba(200, 110, 90, 0.6) 0%, rgba(160, 80, 70, 0.75) 100%);
+  border-color: rgba(230, 150, 130, 0.6);
+  box-shadow: 0 4px 15px rgba(160, 80, 70, 0.3);
+}
+
+@media (max-width: 1024px) {
+  .bar-baseline {
+    width: calc(100% + 1rem);
+  }
+}
+
+/* ── Playback speed picker (next to Play) ── */
+.speed-options {
+  display: inline-flex;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.speed-btn {
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.speed-btn:last-child {
+  border-right: none;
+}
+
+.speed-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.speed-btn-active {
+  background: rgba(255, 255, 255, 0.88);
+  color: #050508;
+}
+
+.speed-btn-active:hover {
+  background: #fff;
+  color: #050508;
+}
+
+/* Dark outline behind graph labels so they stay readable where they cross an edge */
+.edge-weight,
+.distance-label {
+  paint-order: stroke;
+  stroke: #0b0b12;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+/* Distance drawn inside a node, under its id */
+.distance-label.distance-inside {
+  font-size: 12px;
+  fill: rgba(235, 240, 255, 0.95);
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 3px;
+}

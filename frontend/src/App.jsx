@@ -23,18 +23,12 @@ function App() {
   };
 
   const handleAlgorithmDetected = (detectedKey) => {
-    // The analyzer uses Blind 75 style keys (e.g. 'two-sum'); the setup
-    // screen uses visualizer keys (e.g. 'twosum').
-    const algorithm = toVisualizerKey(detectedKey);
-    if (!algorithm) return;
-    setSelectedAlgorithm(algorithm);
+    // The analyzer uses Blind 75 style keys (e.g. 'two-sum'). Pass the key
+    // through as-is: the setup screen maps it to a visualizer ('twosum') and
+    // also selects the matching Blind 75 problem.
+    if (!toVisualizerKey(detectedKey)) return;
+    setSelectedAlgorithm(detectedKey);
     setCurrentView('setup');
-    setTimeout(() => {
-      const algorithmSelect = document.querySelector('select[value="' + algorithm + '"]');
-      if (algorithmSelect) {
-        algorithmSelect.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 100);
   };
 
   if (currentView === 'landing') {

@@ -12,9 +12,14 @@ const generatorKeys = new Set([...setupSource.matchAll(/algorithm === '([^']+)'/
 const failures = [];
 const fail = (msg) => failures.push(msg);
 
-// Every summary has a step generator, and every step generator has a summary.
-for (const key of Object.keys(algorithmSummaries)) {
+// Every summary has a step generator and an example input, and every step
+// generator has a summary.
+for (const [key, summary] of Object.entries(algorithmSummaries)) {
   if (!generatorKeys.has(key)) fail(`summary "${key}" has no step generator in the setup screen`);
+  const { example } = summary;
+  if (!example || typeof example !== 'object' || Object.keys(example).length === 0) {
+    fail(`summary "${key}" has no example input`);
+  }
 }
 for (const key of generatorKeys) {
   if (!algorithmSummaries[key]) fail(`step generator "${key}" has no entry in algorithmSummaries.js`);

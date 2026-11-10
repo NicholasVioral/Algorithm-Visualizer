@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './AlgorithmVisualizer.css';
 import { detectAlgorithm } from "./algorithmDetector";
-import { algorithmSummaries } from "./algorithmSummaries";
+import { algorithmSummaries, categoryOrder } from "./algorithmSummaries";
 import { blind75Mapping, toVisualizerKey } from "./algorithmNames";
 
 // Icon Components
@@ -814,7 +814,7 @@ const generateBinarySearchSteps = (arr, target) => {
 const generateBFSSteps = (edges, start) => {
   const graph = {};
   edges.forEach(edge => {
-    const [from, to] = edge.split('-').map(Number);
+    const [from, to] = edge.split('-').map(s => s.trim());
     if (!graph[from]) graph[from] = [];
     if (!graph[to]) graph[to] = [];
     graph[from].push(to);
@@ -823,18 +823,18 @@ const generateBFSSteps = (edges, start) => {
 
   const steps = [{
     graph,
-    queue: [parseInt(start)],
+    queue: [String(start).trim()],
     visited: new Set(),
     current: null,
     description: 'Initialize BFS with start node',
-    variables: { 'start node': parseInt(start) },
+    variables: { 'start node': String(start).trim() },
     operations: { 'nodes visited': 0, 'edges traversed': 0 },
     phase: 'Starting',
     insight: 'BFS explores graph level by level using a queue. We start by adding the initial node to the queue.'
   }];
 
   const visited = new Set();
-  const queue = [parseInt(start)];
+  const queue = [String(start).trim()];
   let nodesVisited = 0;
   let edgesTraversed = 0;
 
@@ -896,7 +896,7 @@ const generateBFSSteps = (edges, start) => {
 const generateDFSSteps = (edges, start) => {
   const graph = {};
   edges.forEach(edge => {
-    const [from, to] = edge.split('-').map(Number);
+    const [from, to] = edge.split('-').map(s => s.trim());
     if (!graph[from]) graph[from] = [];
     if (!graph[to]) graph[to] = [];
     graph[from].push(to);
@@ -905,18 +905,18 @@ const generateDFSSteps = (edges, start) => {
 
   const steps = [{
     graph,
-    stack: [parseInt(start)],
+    stack: [String(start).trim()],
     visited: new Set(),
     current: null,
     description: 'Initialize DFS with start node',
-    variables: { 'start node': parseInt(start) },
+    variables: { 'start node': String(start).trim() },
     operations: { 'nodes visited': 0, 'edges traversed': 0 },
     phase: 'Starting',
     insight: 'DFS explores as deep as possible along each branch using a stack. We start by pushing the initial node onto the stack.'
   }];
 
   const visited = new Set();
-  const stack = [parseInt(start)];
+  const stack = [String(start).trim()];
   let nodesVisited = 0;
   let edgesTraversed = 0;
 
@@ -940,7 +940,7 @@ const generateDFSSteps = (edges, start) => {
       insight: `Processing node ${current}. DFS goes deep first before backtracking. Stack (LIFO) ensures we explore deepest unvisited neighbor first.`
     });
 
-    const neighbors = (graph[current] || []).reverse();
+    const neighbors = [...(graph[current] || [])].reverse();
     for (const neighbor of neighbors) {
       edgesTraversed++;
       if (!visited.has(neighbor)) {
@@ -985,7 +985,7 @@ const generateDijkstraSteps = (edges, start) => {
   // Parse weighted edges format: "0-1:5" means edge from 0 to 1 with weight 5
   edges.forEach(edge => {
     const [connection, weight] = edge.split(':');
-    const [from, to] = connection.split('-').map(Number);
+    const [from, to] = connection.split('-').map(s => s.trim());
     const w = parseInt(weight) || 1;
 
     if (!graph[from]) graph[from] = [];
@@ -1002,7 +1002,7 @@ const generateDijkstraSteps = (edges, start) => {
   allNodes.forEach(node => {
     distances[node] = Infinity;
   });
-  distances[parseInt(start)] = 0;
+  distances[String(start).trim()] = 0;
 
   const steps = [{
     graph,
@@ -1010,7 +1010,7 @@ const generateDijkstraSteps = (edges, start) => {
     visited: new Set(),
     current: null,
     description: `Initialize Dijkstra's algorithm from node ${start}`,
-    variables: { 'start node': parseInt(start), 'total nodes': allNodes.size },
+    variables: { 'start node': String(start).trim(), 'total nodes': allNodes.size },
     operations: { 'nodes visited': 0, 'distance updates': 0 },
     phase: 'Initialize',
     insight: `Dijkstra finds shortest paths from source to all nodes. Start node has distance 0, all others start at infinity.`
@@ -4619,34 +4619,61 @@ const generateLongestPalindromeSteps = (str) => {
 };
 
 // Main Component
+// preselectedAlgorithm can be a visualizer key ('twosum') or a Blind 75 /
+// Code Analyzer key ('two-sum'); the latter also selects that Blind 75 problem.
 const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => {
-  const [algorithm, setAlgorithm] = useState(preselectedAlgorithm || 'bubble');
-  const [input, setInput] = useState('64, 34, 25, 12, 22, 11, 90');
-  const [speed, setSpeed] = useState(500);
+  const initialAlgorithm = toVisualizerKey(preselectedAlgorithm) || 'bubble';
+  const initialExample = algorithmSummaries[initialAlgorithm].example;
+  const [algorithm, setAlgorithm] = useState(initialAlgorithm);
+  const [selectedBlind75, setSelectedBlind75] = useState(
+    blind75Mapping[preselectedAlgorithm] ? preselectedAlgorithm : ''
+  );
+  const [input, setInput] = useState(initialExample.input ?? '');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [steps, setSteps] = useState([]);
-  const [graphInput, setGraphInput] = useState('0-1, 0-2, 1-3, 1-4, 2-5');
-  const [startNode, setStartNode] = useState('0');
-  const [targetNode, setTargetNode] = useState('25');
+  const [graphInput, setGraphInput] = useState(initialExample.graph ?? '');
+  const [startNode, setStartNode] = useState(initialExample.start ?? '');
+  const [targetNode, setTargetNode] = useState(initialExample.target ?? '');
   const [userCode, setUserCode] = useState("");
   const [detected, setDetected] = useState(null);
+  const [inputError, setInputError] = useState('');
 
-  // Update algorithm when preselectedAlgorithm prop changes (from AI detector)
-  useEffect(() => {
-    if (preselectedAlgorithm) {
-      setAlgorithm(preselectedAlgorithm);
+  // Switch algorithm and load its example input, so values from the previous
+  // algorithm (e.g. a number list) never leak into one that expects a string.
+  // Accepts a visualizer key or a Blind 75 key, and keeps both dropdowns in sync.
+  const selectAlgorithm = (anyKey) => {
+    const key = toVisualizerKey(anyKey);
+    if (!key) return;
+    const example = algorithmSummaries[key].example;
+    if (blind75Mapping[anyKey]) {
+      setSelectedBlind75(anyKey);
+    } else if (blind75Mapping[selectedBlind75]?.algo !== key) {
+      // The Blind 75 problem shown no longer matches; clear it.
+      setSelectedBlind75('');
     }
-  }, [preselectedAlgorithm]);
+    setAlgorithm(key);
+    setInput(example.input ?? '');
+    setTargetNode(example.target ?? '');
+    setGraphInput(example.graph ?? '');
+    setStartNode(example.start ?? '');
+    setInputError('');
+  };
+
+  // Follow preselectedAlgorithm (from the Code Analyzer) when it changes.
+  const [prevPreselected, setPrevPreselected] = useState(preselectedAlgorithm);
+  if (preselectedAlgorithm !== prevPreselected) {
+    setPrevPreselected(preselectedAlgorithm);
+    if (preselectedAlgorithm) selectAlgorithm(preselectedAlgorithm);
+  }
 
   const handleDetectAlgorithm = () => {
     const result = detectAlgorithm(userCode);
     setDetected(result);
 
     // Auto-select algorithm if matched
-    const key = toVisualizerKey(result.algorithmKey);
-    if (key) {
-      setAlgorithm(key);
+    if (result.algorithmKey) {
+      selectAlgorithm(result.algorithmKey);
     }
   };
 
@@ -5531,12 +5558,69 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
     return steps;
   };
 
+  // Returns a message describing what's wrong with the current input, or ''
+  // if it looks usable. Formats are inferred from the algorithm's example.
+  const checkInput = () => {
+    const example = algorithmSummaries[algorithm].example;
+    const numberList = /^\s*-?\d+(\s*,\s*-?\d+)*\s*$/;
+    const interval = /^\s*-?\d+\s*-\s*-?\d+\s*$/;
+    const edge = /^\s*[\w]+\s*-\s*[\w]+\s*(:\s*-?\d+)?\s*$/;
+
+    if (example.input !== undefined) {
+      if (!input.trim()) return `Enter an input, e.g. "${example.input}".`;
+      if (example.input.includes('|') && !input.includes('|')) {
+        return `Separate the parts with "|", e.g. "${example.input}".`;
+      }
+      if (example.input.includes(',') && numberList.test(example.input) && !numberList.test(input)) {
+        return `Use comma-separated whole numbers, e.g. "${example.input}".`;
+      }
+      if (interval.test(example.input.split('|')[0].split(',')[0])) {
+        const segments = input.split('|').flatMap((part) => part.split(','));
+        if (!segments.every((s) => interval.test(s))) {
+          return `Write intervals as start-end, separated by commas, e.g. "${example.input}".`;
+        }
+      }
+    }
+    if (example.target !== undefined) {
+      if (!targetNode.trim()) return `Enter a value in the second field, e.g. "${example.target}".`;
+      if (/^-?\d+$/.test(example.target) && !/^\s*-?\d+\s*$/.test(targetNode)) {
+        return `The second field must be a whole number, e.g. "${example.target}".`;
+      }
+    }
+    if (example.graph !== undefined) {
+      if (!graphInput.trim()) return `Enter at least one edge, e.g. "${example.graph}".`;
+      if (!graphInput.split(',').every((s) => edge.test(s))) {
+        return `Write edges as from-to${algorithm === 'dijkstra' ? ':weight' : ''}, separated by commas, e.g. "${example.graph}".`;
+      }
+    }
+    if (example.start !== undefined) {
+      if (!startNode.trim()) return `Enter a value, e.g. "${example.start}".`;
+      if (example.graph === undefined && !/^\s*\d+\s*$/.test(startNode)) {
+        return `Enter a whole number, e.g. "${example.start}".`;
+      }
+    }
+    if (example.graph !== undefined) {
+      const nodes = new Set(graphInput.split(',').flatMap((s) => s.split(':')[0].split('-').map((n) => n.trim())));
+      if (!nodes.has(startNode.trim())) {
+        return `The start node "${startNode.trim()}" isn't in the graph. Use one of: ${[...nodes].join(', ')}.`;
+      }
+    }
+    return '';
+  };
+
   const handleVisualize = () => {
     setCurrentStep(0);
     setIsPlaying(false);
-    
+
+    const problem = checkInput();
+    if (problem) {
+      setInputError(problem);
+      return;
+    }
+
     let newSteps = [];
-    
+
+    try {
     if (['bubble', 'merge', 'quick', 'insertion', 'selection', 'heap'].includes(algorithm)) {
       const arr = input.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
       if (algorithm === 'bubble') newSteps = generateBubbleSortSteps(arr);
@@ -5744,6 +5828,18 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
       const listArrays = parts.map(p => p.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n)));
       newSteps = generateMergeKListsSteps(listArrays);
     }
+    } catch (err) {
+      console.error(err);
+      newSteps = [];
+    }
+
+    if (newSteps.length === 0) {
+      const example = algorithmSummaries[algorithm].example;
+      const sample = example.input ?? example.graph ?? example.start;
+      setInputError(`Couldn't build a visualization from that input. Try the same format as the example: "${sample}".`);
+      return;
+    }
+    setInputError('');
 
     // If onStartVisualization prop is provided, navigate to new visualizer
     if (onStartVisualization && newSteps.length > 0) {
@@ -5795,21 +5891,6 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
     }
   };
 
-  useEffect(() => {
-    let interval;
-    if (isPlaying && currentStep < steps.length - 1) {
-      interval = setInterval(() => {
-        setCurrentStep(prev => {
-          if (prev >= steps.length - 1) {
-            setIsPlaying(false);
-            return prev;
-          }
-          return prev + 1;
-        });
-      }, speed);
-    }
-    return () => clearInterval(interval);
-  }, [isPlaying, currentStep, steps.length, speed]);
 
   const renderArrayVisualization = (step) => {
     if (!step || !step.array) return null;
@@ -6358,9 +6439,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
     return null;
   };
 
-  const [selectedBlind75, setSelectedBlind75] = useState('');
-
-  const isArrayAlgorithm = ['bubble', 'merge', 'quick', 'insertion', 'selection', 'heap', 'binary', 'linear', 'bst-insert', 'bst-search', 'productexceptself', 'containsduplicate', 'besttimestock', 'containermostwater', 'threesum', 'houserobber', 'longestincreasing', 'jumpgame', 'maxproductsubarray', 'findminrotated', 'missingnumber', 'reverselist', 'groupanagrams', 'houserobber2', 'reorderlist', 'longestconsecutive', 'removenth', 'combinationsumiv'].includes(algorithm);
+  const isArrayAlgorithm = ['bubble', 'twosum', 'maxsubarray', 'topkfrequent', 'merge', 'quick', 'insertion', 'selection', 'heap', 'binary', 'linear', 'bst-insert', 'bst-search', 'productexceptself', 'containsduplicate', 'besttimestock', 'containermostwater', 'threesum', 'houserobber', 'longestincreasing', 'jumpgame', 'maxproductsubarray', 'findminrotated', 'missingnumber', 'reverselist', 'groupanagrams', 'houserobber2', 'reorderlist', 'longestconsecutive', 'removenth', 'combinationsumiv'].includes(algorithm);
   const isGraphAlgorithm = ['bfs', 'dfs', 'dijkstra'].includes(algorithm);
   const isRecursionAlgorithm = ['recursion', 'fibonacci', 'fibonacci-dp', 'tower-hanoi'].includes(algorithm);
   const isStringAlgorithm = ['validparentheses', 'longestsubstring', 'validpalindrome', 'decodeways', 'longestpalindrome', 'palindromicsubstrings', 'longrepeating'].includes(algorithm);
@@ -6371,8 +6450,15 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
   const isWordBreak = algorithm === 'wordbreak';
   const isDetectCycle = algorithm === 'detectcycle';
   const isTwoPartInput = ['mergetwolists', 'lcs', 'mergeklists'].includes(algorithm);
-  const needsTarget = ['binary', 'linear', 'bst-search', 'twosum', 'coinchange', 'removenth', 'longrepeating', 'combinationsumiv'].includes(algorithm);
+  const needsTarget = ['binary', 'linear', 'bst-search', 'twosum', 'topkfrequent', 'removenth', 'longrepeating', 'combinationsumiv'].includes(algorithm);
   const needsWeightedGraph = algorithm === 'dijkstra';
+  const targetLabel = {
+    twosum: 'Target Sum',
+    topkfrequent: 'k (how many most frequent)',
+    removenth: 'n (position from the end)',
+    longrepeating: 'k (max replacements)',
+    combinationsumiv: 'Target',
+  }[algorithm] || 'Target Value';
 
   return (
     <div className="visualizer-container">
@@ -6388,38 +6474,18 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
           <select
             id="algorithm-select"
             value={algorithm}
-            onChange={(e) => setAlgorithm(e.target.value)}
+            onChange={(e) => selectAlgorithm(e.target.value)}
             className="input-field"
           >
-            <optgroup label="Sorting Algorithms">
-              <option value="bubble">Bubble Sort</option>
-              <option value="merge">Merge Sort</option>
-              <option value="quick">Quick Sort</option>
-              <option value="insertion">Insertion Sort</option>
-              <option value="selection">Selection Sort</option>
-              <option value="heap">Heap Sort</option>
-            </optgroup>
-            <optgroup label="Search Algorithms">
-              <option value="binary">Binary Search</option>
-              <option value="linear">Linear Search</option>
-            </optgroup>
-            <optgroup label="Graph Traversal">
-              <option value="bfs">Breadth-First Search (BFS)</option>
-              <option value="dfs">Depth-First Search (DFS)</option>
-              <option value="dijkstra">Dijkstra's Algorithm</option>
-            </optgroup>
-            <optgroup label="Tree Algorithms">
-              <option value="bst-insert">BST Insert</option>
-              <option value="bst-search">BST Search</option>
-            </optgroup>
-            <optgroup label="Recursion & Backtracking">
-              <option value="recursion">Factorial (Call Stack)</option>
-              <option value="fibonacci">Fibonacci (Recursion)</option>
-              <option value="tower-hanoi">Tower of Hanoi</option>
-            </optgroup>
-            <optgroup label="Dynamic Programming">
-              <option value="fibonacci-dp">Fibonacci (DP)</option>
-            </optgroup>
+            {categoryOrder.map((category) => (
+              <optgroup key={category} label={category}>
+                {Object.entries(algorithmSummaries)
+                  .filter(([, summary]) => summary.category === category)
+                  .map(([key, summary]) => (
+                    <option key={key} value={key}>{summary.title}</option>
+                  ))}
+              </optgroup>
+            ))}
           </select>
         </div>
 
@@ -6444,19 +6510,17 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
             value={selectedBlind75}
             onChange={(e) => {
               const problemKey = e.target.value;
-              setSelectedBlind75(problemKey);
-
-              if (problemKey && blind75Mapping[problemKey]) {
-                const mapping = blind75Mapping[problemKey];
-                if (mapping.available && mapping.algo) {
-                  setAlgorithm(mapping.algo);
-                  // Scroll to input section
-                  setTimeout(() => {
-                    const inputSection = document.querySelector('.form-group');
-                    inputSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                  }, 100);
-                }
+              if (!toVisualizerKey(problemKey)) {
+                // Placeholder option, or a problem with no visualizer yet.
+                setSelectedBlind75(problemKey);
+                return;
               }
+              selectAlgorithm(problemKey);
+              // Scroll to input section
+              setTimeout(() => {
+                const inputSection = document.querySelector('.form-group');
+                inputSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }, 100);
             }}
             className="input-field blind75-select"
           >
@@ -6588,14 +6652,14 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
 
         {needsTarget && (
           <div className="form-group">
-            <label className="form-label" htmlFor="target-input">Target Value</label>
+            <label className="form-label" htmlFor="target-input">{targetLabel}</label>
             <input
               id="target-input"
               type="text"
               value={targetNode}
               onChange={(e) => setTargetNode(e.target.value)}
               className="input-field"
-              placeholder="e.g., 25"
+              placeholder={`e.g., ${algorithmSummaries[algorithm].example.target}`}
             />
           </div>
         )}
@@ -6693,7 +6757,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
         {isIntervalAlgorithm && (
           <div className="form-group">
             <label className="form-label" htmlFor="intervals-input">
-              Intervals (format: start-end, start-end)
+              {algorithm === 'insertinterval' ? 'Intervals | New interval (format: 1-3, 6-9|2-5)' : 'Intervals (format: start-end, start-end)'}
             </label>
             <input
               id="intervals-input"
@@ -6701,7 +6765,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
               value={input}
               onChange={(e) => setInput(e.target.value)}
               className="input-field"
-              placeholder="e.g., 1-3, 2-6, 8-10, 15-18"
+              placeholder={`e.g., ${algorithmSummaries[algorithm].example.input}`}
             />
           </div>
         )}
@@ -6801,7 +6865,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
         {isTwoPartInput && (
           <div className="form-group">
             <label className="form-label" htmlFor="twopart-input">
-              {algorithm === 'mergetwolists' ? 'List 1 | List 2 (pipe-separated)' : 'Text 1 | Text 2 (pipe-separated)'}
+              {algorithm === 'mergetwolists' ? 'List 1 | List 2 (pipe-separated)' : algorithm === 'mergeklists' ? 'Lists separated by | (e.g. 1,4,5|1,3,4|2,6)' : 'Text 1 | Text 2 (pipe-separated)'}
             </label>
             <input
               id="twopart-input"
@@ -6809,7 +6873,7 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
               value={input}
               onChange={(e) => setInput(e.target.value)}
               className="input-field"
-              placeholder={algorithm === 'mergetwolists' ? 'e.g., 1,2,4|1,3,4' : 'e.g., abcde|ace'}
+              placeholder={`e.g., ${algorithmSummaries[algorithm].example.input}`}
             />
           </div>
         )}
@@ -6865,6 +6929,9 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
         <button onClick={handleVisualize} className="btn-primary">
           Generate Visualization
         </button>
+        {inputError && (
+          <div className="input-error" role="alert">⚠️ {inputError}</div>
+        )}
         </div>{/* end setup-right */}
 
         {steps.length > 0 && (
@@ -7029,20 +7096,6 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
               </span>
             </div>
 
-            <div className="speed-control">
-              <label className="speed-label">Speed:</label>
-              <input
-                type="range"
-                min="100"
-                max="2000"
-                step="100"
-                value={speed}
-                onChange={(e) => setSpeed(parseInt(e.target.value))}
-                className="slider"
-                style={{ width: '200px' }}
-              />
-              <span className="speed-value">{speed}ms</span>
-            </div>
 
             {/* Learning Tips */}
             <div className="learning-tips">
