@@ -92,10 +92,11 @@ export function blind75Marker(problemKey) {
 
 // Turn any algorithm key (a visualizer key, a Blind 75 key, or a Code Analyzer
 // key) into a key the setup screen can open. Returns null if there is none.
-export function toVisualizerKey(key) {
+// The registry and mapping can be passed in so tests can check modified copies.
+export function toVisualizerKey(key, algorithms = registry, mapping = blind75Mapping) {
   if (!key) return null;
-  if (registry[key]) return key;
-  const mapped = blind75Mapping[key];
-  if (mapped && mapped.available && registry[mapped.algo]) return mapped.algo;
+  if (algorithms[key]) return key;
+  const mapped = mapping[key];
+  if (mapped && mapped.available && algorithms[mapped.algo]) return mapped.algo;
   return null;
 }
