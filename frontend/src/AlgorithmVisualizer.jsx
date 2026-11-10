@@ -7,17 +7,20 @@ import { blind75Mapping, toVisualizerKey } from "./algorithmNames";
 // Main Component
 // preselectedAlgorithm can be a visualizer key ('twosum') or a Blind 75 /
 // Code Analyzer key ('two-sum'); the latter also selects that Blind 75 problem.
-const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => {
+// savedSetup ({ algorithm, raw, blind }) is the input last sent to the player;
+// it is restored when setup opens on that same algorithm, e.g. after Back.
+const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm, savedSetup }) => {
   const initialAlgorithm = toVisualizerKey(preselectedAlgorithm) || 'bubble';
-  const initialExample = registry[initialAlgorithm].example;
+  const restored = savedSetup?.algorithm === initialAlgorithm ? savedSetup : null;
+  const initialValues = restored ? restored.raw : registry[initialAlgorithm].example;
   const [algorithm, setAlgorithm] = useState(initialAlgorithm);
   const [selectedBlind75, setSelectedBlind75] = useState(
-    blind75Mapping[preselectedAlgorithm] ? preselectedAlgorithm : ''
+    blind75Mapping[preselectedAlgorithm] ? preselectedAlgorithm : (restored?.blind ?? '')
   );
-  const [input, setInput] = useState(initialExample.input ?? '');
-  const [graphInput, setGraphInput] = useState(initialExample.graph ?? '');
-  const [startNode, setStartNode] = useState(initialExample.start ?? '');
-  const [targetNode, setTargetNode] = useState(initialExample.target ?? '');
+  const [input, setInput] = useState(initialValues.input ?? '');
+  const [graphInput, setGraphInput] = useState(initialValues.graph ?? '');
+  const [startNode, setStartNode] = useState(initialValues.start ?? '');
+  const [targetNode, setTargetNode] = useState(initialValues.target ?? '');
   const [userCode, setUserCode] = useState("");
   const [detected, setDetected] = useState(null);
   const [inputError, setInputError] = useState('');
@@ -141,6 +144,8 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm }) => 
       algorithmName: entry.title,
       // Summary of the input shown at the top of the player.
       inputData: inputTypes[entry.inputType].inputData(raw),
+      // What the user entered, so setup can restore it when they come back.
+      setup: { algorithm, raw, blind: selectedBlind75 },
     });
   };
 

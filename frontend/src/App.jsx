@@ -108,6 +108,7 @@ function App() {
         <AlgorithmVisualizer
           onStartVisualization={handleStartVisualization}
           preselectedAlgorithm={preselected}
+          savedSetup={visualizationData?.setup}
         />
       )}
       {currentView === 'ai-explainer' && (
