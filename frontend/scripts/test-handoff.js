@@ -37,8 +37,10 @@ for (const { key } of ALGORITHMS) {
 }
 
 // Every available Blind 75 problem points at a registry entry.
-for (const [problem, { algo, available }] of Object.entries(blind75Mapping)) {
+// It also says whether that visualizer is exact or a similar-pattern stand-in.
+for (const [problem, { algo, available, exact }] of Object.entries(blind75Mapping)) {
   if (available && !registry[algo]) fail(`Blind 75 "${problem}" points to unknown visualizer "${algo}"`);
+  if (available && typeof exact !== 'boolean') fail(`Blind 75 "${problem}" needs exact: true or false`);
 }
 
 // Every option in the Blind 75 dropdown has a mapping entry.

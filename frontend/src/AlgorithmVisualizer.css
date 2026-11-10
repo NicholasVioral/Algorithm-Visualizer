@@ -878,3 +878,20 @@ body {
   font-size: 0.95rem;
   line-height: 1.4;
 }
+
+/* Blind 75 problem shown with a related (stand-in) visualizer */
+.status-similar {
+  color: rgba(220, 190, 120, 0.9);
+}
+
+.status-similar strong {
+  color: rgba(220, 190, 120, 0.9);
+  font-size: 1rem;
+}
+
+.status-similar p {
+  margin: 0.5rem 0 0 0;
+  color: rgba(180, 190, 210, 0.75);
+  font-size: 0.875rem;
+  font-family: 'Inter', sans-serif;
+}

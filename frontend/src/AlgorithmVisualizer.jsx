@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import './AlgorithmVisualizer.css';
 import { detectAlgorithm } from "./codeAnalyzer";
 import { registry, inputTypes, categoryOrder } from "./algorithms/registry";
-import { blind75Mapping, toVisualizerKey } from "./algorithmNames";
+import { blind75Mapping, blind75Marker, BLIND75_MARKERS, toVisualizerKey } from "./algorithmNames";
 
 // Main Component
 // preselectedAlgorithm can be a visualizer key ('twosum') or a Blind 75 /
@@ -224,92 +224,100 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm, saved
             <option value="">-- Select a Blind 75 Problem --</option>
 
             <optgroup label="Array (10 problems)">
-              <option value="two-sum">✅ Two Sum</option>
-              <option value="best-time-stock">✅ Best Time to Buy and Sell Stock</option>
-              <option value="contains-duplicate">✅ Contains Duplicate</option>
-              <option value="product-except-self">✅ Product of Array Except Self</option>
-              <option value="maximum-subarray">✅ Maximum Subarray (Kadane's)</option>
-              <option value="maximum-product-subarray">✅ Maximum Product Subarray</option>
-              <option value="find-min-rotated">✅ Find Minimum in Rotated Sorted Array</option>
-              <option value="search-rotated">✅ Search in Rotated Sorted Array</option>
-              <option value="3sum">✅ 3Sum</option>
-              <option value="container-most-water">✅ Container With Most Water</option>
+              <option value="two-sum">{blind75Marker('two-sum').icon} Two Sum</option>
+              <option value="best-time-stock">{blind75Marker('best-time-stock').icon} Best Time to Buy and Sell Stock</option>
+              <option value="contains-duplicate">{blind75Marker('contains-duplicate').icon} Contains Duplicate</option>
+              <option value="product-except-self">{blind75Marker('product-except-self').icon} Product of Array Except Self</option>
+              <option value="maximum-subarray">{blind75Marker('maximum-subarray').icon} Maximum Subarray (Kadane's)</option>
+              <option value="maximum-product-subarray">{blind75Marker('maximum-product-subarray').icon} Maximum Product Subarray</option>
+              <option value="find-min-rotated">{blind75Marker('find-min-rotated').icon} Find Minimum in Rotated Sorted Array</option>
+              <option value="search-rotated">{blind75Marker('search-rotated').icon} Search in Rotated Sorted Array</option>
+              <option value="3sum">{blind75Marker('3sum').icon} 3Sum</option>
+              <option value="container-most-water">{blind75Marker('container-most-water').icon} Container With Most Water</option>
             </optgroup>
 
             <optgroup label="Dynamic Programming (11 problems)">
-              <option value="climbing-stairs">✅ Climbing Stairs</option>
-              <option value="coin-change">✅ Coin Change</option>
-              <option value="longest-increasing-subsequence">✅ Longest Increasing Subsequence</option>
-              <option value="longest-common-subsequence">✅ Longest Common Subsequence</option>
-              <option value="word-break">✅ Word Break</option>
-              <option value="combination-sum-iv">📝 Combination Sum IV</option>
-              <option value="house-robber">✅ House Robber</option>
-              <option value="house-robber-ii">🔧 House Robber II</option>
-              <option value="decode-ways">✅ Decode Ways</option>
-              <option value="unique-paths">✅ Unique Paths</option>
-              <option value="jump-game">✅ Jump Game</option>
+              <option value="climbing-stairs">{blind75Marker('climbing-stairs').icon} Climbing Stairs</option>
+              <option value="coin-change">{blind75Marker('coin-change').icon} Coin Change</option>
+              <option value="longest-increasing-subsequence">{blind75Marker('longest-increasing-subsequence').icon} Longest Increasing Subsequence</option>
+              <option value="longest-common-subsequence">{blind75Marker('longest-common-subsequence').icon} Longest Common Subsequence</option>
+              <option value="word-break">{blind75Marker('word-break').icon} Word Break</option>
+              <option value="combination-sum-iv">{blind75Marker('combination-sum-iv').icon} Combination Sum IV</option>
+              <option value="house-robber">{blind75Marker('house-robber').icon} House Robber</option>
+              <option value="house-robber-ii">{blind75Marker('house-robber-ii').icon} House Robber II</option>
+              <option value="decode-ways">{blind75Marker('decode-ways').icon} Decode Ways</option>
+              <option value="unique-paths">{blind75Marker('unique-paths').icon} Unique Paths</option>
+              <option value="jump-game">{blind75Marker('jump-game').icon} Jump Game</option>
             </optgroup>
 
             <optgroup label="Graph (6 problems)">
-              <option value="clone-graph">✅ Clone Graph</option>
-              <option value="course-schedule">✅ Course Schedule</option>
-              <option value="pacific-atlantic">✅ Pacific Atlantic Water Flow</option>
-              <option value="number-of-islands">✅ Number of Islands</option>
-              <option value="longest-consecutive">🔧 Longest Consecutive Sequence</option>
-              <option value="graph-valid-tree">✅ Graph Valid Tree</option>
+              <option value="clone-graph">{blind75Marker('clone-graph').icon} Clone Graph</option>
+              <option value="course-schedule">{blind75Marker('course-schedule').icon} Course Schedule</option>
+              <option value="pacific-atlantic">{blind75Marker('pacific-atlantic').icon} Pacific Atlantic Water Flow</option>
+              <option value="number-of-islands">{blind75Marker('number-of-islands').icon} Number of Islands</option>
+              <option value="longest-consecutive">{blind75Marker('longest-consecutive').icon} Longest Consecutive Sequence</option>
+              <option value="graph-valid-tree">{blind75Marker('graph-valid-tree').icon} Graph Valid Tree</option>
             </optgroup>
 
             <optgroup label="Tree (11 problems)">
-              <option value="max-depth-tree">✅ Maximum Depth of Binary Tree</option>
-              <option value="same-tree">✅ Same Tree</option>
-              <option value="invert-tree">✅ Invert Binary Tree</option>
-              <option value="tree-max-path-sum">✅ Binary Tree Maximum Path Sum</option>
-              <option value="level-order">✅ Binary Tree Level Order Traversal</option>
-              <option value="serialize-tree">✅ Serialize and Deserialize Binary Tree</option>
-              <option value="subtree">✅ Subtree of Another Tree</option>
-              <option value="construct-tree">✅ Construct Binary Tree from Preorder and Inorder</option>
-              <option value="validate-bst">✅ Validate Binary Search Tree</option>
-              <option value="kth-smallest-bst">✅ Kth Smallest Element in BST</option>
-              <option value="lca-bst">✅ Lowest Common Ancestor of BST</option>
+              <option value="max-depth-tree">{blind75Marker('max-depth-tree').icon} Maximum Depth of Binary Tree</option>
+              <option value="same-tree">{blind75Marker('same-tree').icon} Same Tree</option>
+              <option value="invert-tree">{blind75Marker('invert-tree').icon} Invert Binary Tree</option>
+              <option value="tree-max-path-sum">{blind75Marker('tree-max-path-sum').icon} Binary Tree Maximum Path Sum</option>
+              <option value="level-order">{blind75Marker('level-order').icon} Binary Tree Level Order Traversal</option>
+              <option value="serialize-tree">{blind75Marker('serialize-tree').icon} Serialize and Deserialize Binary Tree</option>
+              <option value="subtree">{blind75Marker('subtree').icon} Subtree of Another Tree</option>
+              <option value="construct-tree">{blind75Marker('construct-tree').icon} Construct Binary Tree from Preorder and Inorder</option>
+              <option value="validate-bst">{blind75Marker('validate-bst').icon} Validate Binary Search Tree</option>
+              <option value="kth-smallest-bst">{blind75Marker('kth-smallest-bst').icon} Kth Smallest Element in BST</option>
+              <option value="lca-bst">{blind75Marker('lca-bst').icon} Lowest Common Ancestor of BST</option>
             </optgroup>
 
             <optgroup label="String (8 problems)">
-              <option value="longest-substring">✅ Longest Substring Without Repeating Characters</option>
-              <option value="longest-repeating">📝 Longest Repeating Character Replacement</option>
-              <option value="valid-anagram">✅ Valid Anagram</option>
-              <option value="group-anagrams">✅ Group Anagrams</option>
-              <option value="valid-parentheses">✅ Valid Parentheses</option>
-              <option value="valid-palindrome">✅ Valid Palindrome</option>
-              <option value="longest-palindrome">✅ Longest Palindromic Substring</option>
-              <option value="palindromic-substrings">📝 Palindromic Substrings</option>
+              <option value="longest-substring">{blind75Marker('longest-substring').icon} Longest Substring Without Repeating Characters</option>
+              <option value="longest-repeating">{blind75Marker('longest-repeating').icon} Longest Repeating Character Replacement</option>
+              <option value="valid-anagram">{blind75Marker('valid-anagram').icon} Valid Anagram</option>
+              <option value="group-anagrams">{blind75Marker('group-anagrams').icon} Group Anagrams</option>
+              <option value="valid-parentheses">{blind75Marker('valid-parentheses').icon} Valid Parentheses</option>
+              <option value="valid-palindrome">{blind75Marker('valid-palindrome').icon} Valid Palindrome</option>
+              <option value="longest-palindrome">{blind75Marker('longest-palindrome').icon} Longest Palindromic Substring</option>
+              <option value="palindromic-substrings">{blind75Marker('palindromic-substrings').icon} Palindromic Substrings</option>
             </optgroup>
 
             <optgroup label="Interval (5 problems)">
-              <option value="insert-interval">🔧 Insert Interval</option>
-              <option value="merge-intervals">✅ Merge Intervals</option>
-              <option value="non-overlapping-intervals">✅ Non-overlapping Intervals</option>
-              <option value="meeting-rooms">📝 Meeting Rooms</option>
-              <option value="meeting-rooms-ii">📝 Meeting Rooms II</option>
+              <option value="insert-interval">{blind75Marker('insert-interval').icon} Insert Interval</option>
+              <option value="merge-intervals">{blind75Marker('merge-intervals').icon} Merge Intervals</option>
+              <option value="non-overlapping-intervals">{blind75Marker('non-overlapping-intervals').icon} Non-overlapping Intervals</option>
+              <option value="meeting-rooms">{blind75Marker('meeting-rooms').icon} Meeting Rooms</option>
+              <option value="meeting-rooms-ii">{blind75Marker('meeting-rooms-ii').icon} Meeting Rooms II</option>
             </optgroup>
 
             <optgroup label="Linked List (6 problems)">
-              <option value="reverse-list">✅ Reverse Linked List</option>
-              <option value="detect-cycle">✅ Detect Cycle in Linked List</option>
-              <option value="merge-two-lists">✅ Merge Two Sorted Lists</option>
-              <option value="merge-k-lists">📝 Merge K Sorted Lists</option>
-              <option value="remove-nth">📝 Remove Nth Node From End</option>
-              <option value="reorder-list">📝 Reorder List</option>
+              <option value="reverse-list">{blind75Marker('reverse-list').icon} Reverse Linked List</option>
+              <option value="detect-cycle">{blind75Marker('detect-cycle').icon} Detect Cycle in Linked List</option>
+              <option value="merge-two-lists">{blind75Marker('merge-two-lists').icon} Merge Two Sorted Lists</option>
+              <option value="merge-k-lists">{blind75Marker('merge-k-lists').icon} Merge K Sorted Lists</option>
+              <option value="remove-nth">{blind75Marker('remove-nth').icon} Remove Nth Node From End</option>
+              <option value="reorder-list">{blind75Marker('reorder-list').icon} Reorder List</option>
             </optgroup>
           </select>
 
           {selectedBlind75 && blind75Mapping[selectedBlind75] && (
             <div className="blind75-status">
-              {blind75Mapping[selectedBlind75].available ? (
+              {blind75Mapping[selectedBlind75].available && blind75Mapping[selectedBlind75].exact ? (
                 <div className="status-available">
-                  <strong>✅ Visualizer Available!</strong>
+                  <strong>{BLIND75_MARKERS.exact.icon} Visualizer Available!</strong>
                   <p>
                     Using: <strong>{registry[blind75Mapping[selectedBlind75].algo]?.title}</strong>
                     {blind75Mapping[selectedBlind75].note && ` (${blind75Mapping[selectedBlind75].note})`}
+                  </p>
+                </div>
+              ) : blind75Mapping[selectedBlind75].available ? (
+                <div className="status-similar">
+                  <strong>{BLIND75_MARKERS.similar.icon} Similar Pattern</strong>
+                  <p>
+                    Using: <strong>{registry[blind75Mapping[selectedBlind75].algo]?.title}</strong>, which shows
+                    the technique this problem relies on rather than the problem itself.
                   </p>
                 </div>
               ) : (
@@ -325,7 +333,11 @@ const AlgorithmVisualizer = ({ onStartVisualization, preselectedAlgorithm, saved
           )}
 
           <div className="blind75-legend">
-            <strong>Legend:</strong> ✅ Available | 🔧 Similar Pattern | 📝 To Be Implemented
+            <strong>Legend:</strong>{' '}
+            {Object.values(BLIND75_MARKERS)
+              .filter((marker) => Object.keys(blind75Mapping).some((key) => blind75Marker(key) === marker))
+              .map((marker) => `${marker.icon} ${marker.label}`)
+              .join(' | ')}
           </div>
         </div>
         </div>{/* end setup-left */}
