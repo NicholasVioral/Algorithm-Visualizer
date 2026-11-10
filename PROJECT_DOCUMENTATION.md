@@ -1,6 +1,6 @@
 # Algorithm Visualizer — Complete Project Documentation
 
-*An interactive, step-by-step algorithm visualization tool with in-browser code analysis, covering 60+ classic algorithms and the full Blind 75 LeetCode list.*
+*An interactive, step-by-step algorithm visualization tool with in-browser code detection, covering 58 visualizers and the full Blind 75 LeetCode list.*
 
 ---
 
@@ -27,12 +27,12 @@
 
 It has two complementary entry points:
 
-- **Manual Setup** — choose from a categorized dropdown of 60+ algorithms, supply input (an array, graph edges, a target, a string, etc.), and launch a full visualization.
-- **AI Code Analyzer** — paste a snippet of code; the app detects which algorithm it most likely is, explains it, and offers a one-click jump straight into the matching visualizer.
+- **Manual Setup** — choose from a categorized dropdown of 58 algorithms (or a Blind 75 problem), supply input (an array, graph edges, a target, a string, etc.), and launch a full visualization.
+- **Code Analyzer** — paste a snippet of code; the app detects which algorithm it most likely is with weighted pattern scoring, explains it, and offers a one-click jump straight into the matching visualizer.
 
 The project's stated goal (from its README and the `BLIND_75_MAPPING.md` planning doc) is **full visual coverage of the Blind 75** — the well-known curated list of 75 LeetCode problems used for interview prep — plus the foundational sorting/searching/graph/tree algorithms those problems build on.
 
-It is a **static, frontend-only web app**: a Vite + React single-page app with code analysis running entirely in the browser. There is no backend, database, auth, or API key. It is hosted on Vercel at **https://algorithm-visualizer-lac.vercel.app**.
+It is a **static, frontend-only web app**: a Vite + React single-page app with code detection running entirely in the browser. There is no backend, database, auth, or API key. It is hosted on Vercel at **https://algorithm-visualizer-lac.vercel.app**.
 
 ---
 
@@ -44,24 +44,29 @@ A polished marketing-style landing screen ("See every step, understand every mov
 - A spotlight ray and a soft center glow.
 - A "How It Works" three-step section: *Choose an Algorithm → Configure Your Input → Watch It Execute*.
 - A row of algorithm "chips" (Bubble Sort, Merge Sort, Binary Search, BFS/DFS, Dijkstra's, Two Sum, Sliding Window, etc.).
-- Two CTAs: **Explore Algorithms** (→ Manual Setup) and **Try AI Analyzer** (→ AI Code Analyzer).
+- Two CTAs: **Explore Algorithms** (→ Manual Setup) and **Try Code Analyzer** (→ Code Analyzer).
 
 ### Manual Setup
-- A grouped `<select>` dropdown organized into optgroups: *Sorting Algorithms, Search Algorithms, Graph Traversal, Tree Algorithms, Recursion & Backtracking, Dynamic Programming*, plus Blind-75 category groups (*Array, DP, Graph, Tree, String, Interval, Linked List*).
-- Input fields that **adapt to the selected algorithm** — an array box for sorting, edge list + start node for graphs, a target value for searches, two strings for anagram checks, intervals for interval problems, and so on.
-- A **"Start Full Visualization"** button that hands off to the full-screen player.
+- An algorithm dropdown built from the algorithm registry and grouped by category: *Sorting, Searching, Graph, Tree, Recursion, Array, Dynamic Programming, String, Interval, Linked List*.
+- A **Blind 75** dropdown kept in sync with it. Each problem is marked ✅ when it has its own visualizer, or 🔧 when it opens a related one (e.g. Clone Graph → BFS, Invert Binary Tree → BST Insert).
+- Input fields that **adapt to the selected algorithm** (an array, edge list + start node, a target value, two strings, intervals, …). Picking an algorithm loads its example input; coming back from the player keeps what you typed.
+- Input is checked before generating, and problems are shown under the **Generate Visualization** button instead of failing silently.
+- A small code box that runs the same detector as the Code Analyzer and selects the match.
 
 ### The visualization player (full screen)
-- **Play / Pause / Step-forward / Step-back / Reset** transport controls.
-- A **speed control** for autoplay.
-- A large visual canvas that renders the data structure appropriate to the algorithm: bars for sorting, nodes/edges for graphs, a tree for BST/tree problems, a call-stack panel for recursion, a DP table/grid for dynamic-programming problems, pointers for two-pointer/sliding-window problems, a stack for parentheses matching, etc.
-- A **step explanation** panel describing what just happened in plain English.
-- Highlighting of the active elements (compared, swapped, visited, current pointer, etc.).
+- **Previous / Play / Next / Reset** controls, a **step slider**, and **0.25x–4x speed** buttons that take effect mid-playback.
+- **Keyboard shortcuts:** ←/→ step, Space play/pause, Home/End first/last step.
+- A large visual canvas that renders the data structure appropriate to the algorithm: bars for arrays (scaled to fit, with negative values below a zero baseline), nodes/edges for graphs (laid out in BFS levels from the start node, any node labels), a tree for BST problems, a call-stack panel for recursion, a DP table/grid, pointers for two-pointer/sliding-window problems, a stack for parentheses matching, etc.
+- A **step explanation** panel describing what just happened in plain English, plus variables, a key insight, and optional step history.
+- On short screens the sticky controls collapse into one compact row.
 
-### AI Code Analyzer
+### Code Analyzer
 - A code textarea (with a "Load Example" button that drops in a Python bubble-sort sample).
-- An **"✨ Analyze with AI"** button that runs the detector in `codeAnalyzer.js` directly in the browser (no network call).
-- Results panel showing the **detected algorithm** as a badge, a **confidence score** (0–99%), **close alternatives**, an **explanation** (with Big-O time complexity), and a **"Visualize This Algorithm →"** button that routes you into the corresponding visualizer with the algorithm preselected.
+- A **"🔍 Detect Algorithm"** button that runs the detector in `codeAnalyzer.js` directly in the browser (no network call).
+- Results panel showing the **detected algorithm** as a badge, a **confidence score** (0–99%), **close alternatives**, an **explanation** (with Big-O time complexity), and a **"Visualize This Algorithm →"** button that opens Manual Setup with that algorithm (and its Blind 75 problem) selected.
+
+### URLs
+Hash routes make Back/Forward work and links shareable: `#/` (landing), `#/setup`, `#/analyzer`, and `#/visualize/<key>`. Opening a `#/visualize/<key>` link fresh shows Manual Setup with that algorithm and its example selected.
 
 ---
 
@@ -74,13 +79,13 @@ A polished marketing-style landing screen ("See every step, understand every mov
 | **react-dom** | ^19.2.0 | DOM renderer |
 | **Vite** | ^7.2.4 | Dev server + build tool |
 | **@vitejs/plugin-react** | ^5.1.1 | React fast-refresh / JSX transform |
-| **lucide-react** | ^0.562.0 | Icon set (note: the visualizer also hand-rolls its own inline SVG icons) |
+| **lucide-react** | ^0.562.0 | Icon set (listed as a dependency; the UI currently uses emoji and inline symbols) |
 | **ESLint** | ^9.39.1 | Linting, with `eslint-plugin-react-hooks` and `eslint-plugin-react-refresh` |
 | **@types/react / @types/react-dom** | ^19.x | Type definitions |
 
 - Module type: ESM (`"type": "module"`).
 - No CSS framework — all styling is hand-written CSS (one stylesheet per major component).
-- No router library — view switching is done with a single `useState` ("landing" | "setup" | "ai-explainer" | "visualize") in `App.jsx`.
+- No router library — `App.jsx` parses `location.hash` and listens for `hashchange`.
 - No state-management library — local component state only.
 
 ### Hosting
@@ -92,33 +97,36 @@ A polished marketing-style landing screen ("See every step, understand every mov
 ## 4. Architecture & How It Works
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│  Browser (static site on Vercel, or Vite dev server :5173)    │
-│                                                               │
-│  App.jsx  ── currentView state ──┬─ LandingPage.jsx           │
-│                                  ├─ AlgorithmVisualizer.jsx   │
-│                                  │     (Manual Setup +        │
-│                                  │      ~45 step-generators)  │
-│                                  │     uses algorithmDetector │
-│                                  ├─ CodeExplainer.jsx         │
-│                                  │     uses codeAnalyzer.js   │
-│                                  │     (weighted scoring)     │
-│                                  └─ NewVisualizer.jsx         │
-│                                        (full-screen player)   │
-└──────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│  Browser (static site on Vercel, or Vite dev server :5173)        │
+│                                                                   │
+│  App.jsx ── hash route ──┬─ LandingPage.jsx                       │
+│                          ├─ AlgorithmVisualizer.jsx (Manual Setup)│
+│                          │     reads algorithms/registry.js        │
+│                          │     detects with codeAnalyzer.js        │
+│                          ├─ CodeExplainer.jsx (Code Analyzer)      │
+│                          │     detects with codeAnalyzer.js        │
+│                          └─ NewVisualizer.jsx (full-screen player) │
+│                                                                   │
+│  algorithms/registry.js ── one entry per algorithm ──┐            │
+│      title, description, complexity, category,       │            │
+│      inputType, example, parseInput, generateSteps   │            │
+│  algorithms/<category>.js ── step generators ◄───────┘            │
+│  algorithmNames.js ── Blind 75 / analyzer names → registry keys   │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ### Core design ideas
 
 1. **Step-list model.** Every algorithm is implemented as a *step generator* — a pure function such as `generateBubbleSortSteps(arr)` that runs the algorithm once and records an array of "step" snapshots (the array state, which indices are active, a description string, pointers, etc.). The player then simply indexes through that array forward/backward. This decouples *computing* the algorithm from *rendering* it and makes step-back trivial.
 
-2. **View routing without a router.** `App.jsx` holds `currentView` and swaps top-level components. Visualization data and a preselected algorithm are passed down as props; the AI analyzer's "detected algorithm" flows back up via an `onAlgorithmDetected` callback that switches to Manual Setup with the algorithm chosen.
+2. **One algorithm registry.** `src/algorithms/registry.js` has one entry per algorithm with its text, category, `inputType`, example input, `parseInput` and `generateSteps`. The setup screen's dropdown, input fields, validation and the player's input summary are all driven from it, so adding an algorithm means adding a generator and one entry. `inputTypes` in the same file describe which fields each kind of input needs.
 
-3. **Two independent detectors, both in the browser.**
-   - `frontend/src/algorithmDetector.jsx` (~1,600 lines) with rich `algorithmPatterns` plus an `analyzeStructuralSignatures()` pass, used by Manual Setup.
-   - `frontend/src/codeAnalyzer.js` (~630 lines), a weighted-scoring detector covering 52 algorithms, used by the Code Analyzer tab.
+3. **One detector, used in two places.** `codeAnalyzer.js` scores code against 52 algorithms. Its keys use Blind 75 style names (`two-sum`); `algorithmNames.js` maps those, and the Blind 75 dropdown's keys, onto registry keys (`twosum`) with `toVisualizerKey()`.
 
-4. **Adaptive input + adaptive rendering.** The Manual Setup form and the player both branch on the selected algorithm id (e.g. `"bubble"`, `"dijkstra"`, `"two-sum"`, `"merge-intervals"`) to show the right inputs and the right visualization.
+4. **Hash routing.** `App.jsx` maps `#/…` routes to views. Steps for the player live in memory; a fresh `#/visualize/<key>` link falls back to Manual Setup with `<key>` selected.
+
+5. **Consistency tests.** `scripts/test-handoff.js` fails if any analyzer key or Blind 75 problem points at a missing registry entry, if an entry is incomplete, or if any entry's example input doesn't produce steps.
 
 ---
 
@@ -127,25 +135,26 @@ A polished marketing-style landing screen ("See every step, understand every mov
 | File | Lines | What it does |
 |------|------:|--------------|
 | `main.jsx` | 10 | React entry point; mounts `<App/>` in StrictMode. |
-| `App.jsx` | 84 | Top-level view router (`landing`/`setup`/`ai-explainer`/`visualize`); wires callbacks between the analyzer and the visualizer. |
+| `App.jsx` | 121 | Hash router (`#/`, `#/setup`, `#/analyzer`, `#/visualize/<key>`); passes data between the analyzer, setup and player. |
 | `LandingPage.jsx` | 156 | Marketing landing page; particle field, hero, "how it works", algorithm chips, CTAs. |
-| `AlgorithmVisualizer.jsx` | **7,434** | The heart of the app. Contains ~45 `generate…Steps` functions (one per algorithm), the `algorithmSummaries` metadata map, inline SVG control icons, the Manual Setup form with adaptive inputs, and the grouped algorithm dropdown. |
-| `NewVisualizer.jsx` | 1,264 | The full-screen visualization player — transport controls, speed, the rendering canvas for each data-structure type, and the step-explanation panel. |
-| `CodeExplainer.jsx` | 186 | Code Analyzer tab; textarea, "Load Example", runs `detectAlgorithm()` from `codeAnalyzer.js`, renders detected algorithm, confidence, alternatives and explanation, "Visualize This Algorithm →". |
-| `codeAnalyzer.js` | 627 | Weighted detector: an `ALGORITHMS` table of 52 entries, each with weighted regex signals; the highest score wins and returns `{ key, name, explanation, confidence, alternatives }`. |
-| `algorithmDetector.jsx` | 1,594 | Client-side detection library: `algorithmPatterns` (30+ named patterns), `analyzeStructuralSignatures()`, and the exported `detectAlgorithm()`. |
+| `AlgorithmVisualizer.jsx` | 426 | Manual Setup screen: grouped dropdown, Blind 75 dropdown, registry-driven input fields, input checks, code box. |
+| `NewVisualizer.jsx` | 1,471 | Full-screen player: controls, speed, keyboard shortcuts, step slider, and the rendering for each data-structure type (bar scaling, graph layout, etc.). |
+| `CodeExplainer.jsx` | 191 | Code Analyzer tab; runs `detectAlgorithm()` and renders the match, confidence, alternatives and explanation. |
+| `codeAnalyzer.js` | 627 | Weighted detector: an `ALGORITHMS` table of 52 entries, each with weighted regex signals; returns `{ key, name, explanation, confidence, alternatives }`. |
+| `algorithmNames.js` | 101 | `blind75Mapping` (with `exact` flags), `blind75Marker()`, and `toVisualizerKey()`. |
+| `algorithms/registry.js` | 867 | The algorithm registry, input types, parsing helpers and category order. |
+| `algorithms/<category>.js` | 5,476 total | 58 step generators across `sorting`, `searching`, `graph`, `tree`, `recursion`, `array`, `dynamicProgramming`, `string`, `interval` and `linkedList`. |
 | `App.css` | 136 | App shell + view-toggle styling. |
-| `AlgorithmVisualizer.css` | 1,436 | Styling for the setup form and visualizer canvases. |
-| `NewVisualizer.css` | 2,428 | Styling for the full-screen player (largest stylesheet). |
-| `CodeExplainer.css` | 357 | Analyzer tab styling. |
+| `AlgorithmVisualizer.css` | 897 | Manual Setup styling. |
+| `NewVisualizer.css` | 2,585 | Player styling (largest stylesheet). |
+| `CodeExplainer.css` | 363 | Code Analyzer styling. |
 | `LandingPage.css` | 443 | Landing page styling, particle animation keyframes. |
 | `index.css` | 0 | Empty (reset slot). |
-| `scripts/test-detector.js` | 149 | 11 detection test cases for `codeAnalyzer.js`; run with `npm test`. |
+| `scripts/test-detector.js` | 149 | 11 detection cases for `codeAnalyzer.js`. |
+| `scripts/test-handoff.js` | 60 | Registry, analyzer and Blind 75 consistency checks (every example must produce steps). |
+| `scripts/test-generators.js` | 39 | Regression tests for specific step generators. |
 
-### Detected-algorithm step generators (in `AlgorithmVisualizer.jsx`)
-A representative list of the `generate…Steps` functions present:
-
-`generateBubbleSortSteps`, `generateInsertionSortSteps`, `generateSelectionSortSteps`, `generateHeapSortSteps`, `generateMergeSortSteps`, `generateQuickSortSteps`, `generateLinearSearchSteps`, `generateBinarySearchSteps`, `generateBFSSteps`, `generateDFSSteps`, `generateDijkstraSteps`, `generateRecursionSteps` (factorial call stack), `generateBSTInsertSteps`, `generateBSTSearchSteps`, `generateFibonacciSteps`, `generateFibonacciDPSteps`, `generateTowerHanoiSteps`, `generateTwoSumSteps`, `generateMaxSubarraySteps` (Kadane's), `generateValidParenthesesSteps`, `generateLongestSubstringSteps`, `generateCoinChangeSteps`, `generateProductExceptSelfSteps`, `generateMergeIntervalsSteps`, `generateContainsDuplicateSteps`, `generateBestTimeStockSteps`, `generateValidAnagramSteps`, `generateValidPalindromeSteps`, `generateContainerMostWaterSteps`, `generateThreeSumSteps`, `generateHouseRobberSteps`, `generateLongestIncreasingSubsequenceSteps`, `generateUniquePathsSteps`, `generateJumpGameSteps`, `generateMissingNumberSteps`, `generateDecodeWaysSteps`, `generateWordBreakSteps`, `generateMaxProductSubarraySteps`, `generateFindMinRotatedSteps`, `generateReverseListSteps`, `generateTopKFrequentSteps`, `generateLongestPalindromeSteps`.
+`npm test` runs all three test scripts.
 
 ---
 
@@ -155,74 +164,75 @@ A representative list of the `generate…Steps` functions present:
 - **Build:** Vercel detects Vite, runs `npm run build`, and serves `dist/`.
 - **Deploy manually:** `cd frontend && npx vercel deploy --prod`.
 - **Auto-deploy (optional):** connect the GitHub repo in the Vercel dashboard (Settings → Git) with root directory `frontend`, and every push to `master` deploys.
-- **Config:** none needed. There are no environment variables or secrets.
+- **Config:** none needed. There are no environment variables or secrets. Hash routing means no rewrite rules are required.
 
 ---
 
 ## 7. The Algorithm Catalog
 
-### Foundational algorithms (Manual Setup groups)
-- **Sorting:** Bubble Sort, Merge Sort, Quick Sort, Insertion Sort, Selection Sort, Heap Sort
-- **Search:** Binary Search, Linear Search
-- **Graph Traversal:** BFS, DFS, Dijkstra's Algorithm (the client detector also knows Bellman-Ford, Topological Sort, Union-Find)
-- **Tree:** BST Insert, BST Search (plus the Blind-75 tree problems below)
-- **Recursion & Backtracking:** Factorial (call stack), Fibonacci (recursion), Tower of Hanoi, generic Backtracking
-- **Dynamic Programming:** Fibonacci (DP), and the DP Blind-75 problems below
+The registry has 58 visualizers in 10 categories:
 
-### Blind 75 coverage (✅ = full visualizer in the dropdown)
-- **Array:** Two Sum ✅, Best Time to Buy/Sell Stock ✅, Contains Duplicate ✅, Product of Array Except Self ✅, Maximum Subarray (Kadane's) ✅, Maximum Product Subarray ✅, Find Minimum in Rotated Sorted Array ✅, Search in Rotated Sorted Array ✅, 3Sum ✅, Container With Most Water ✅
-- **Dynamic Programming:** Climbing Stairs ✅, Coin Change ✅, Longest Increasing Subsequence ✅, Longest Common Subsequence ✅, Word Break ✅, House Robber ✅, Decode Ways ✅, Unique Paths ✅, Jump Game ✅
-- **Graph:** Clone Graph ✅, Course Schedule ✅, Pacific Atlantic Water Flow ✅, Number of Islands ✅, Graph Valid Tree ✅
-- **Tree:** Maximum Depth ✅, Same Tree ✅, Invert Binary Tree ✅, Binary Tree Maximum Path Sum ✅, Level Order Traversal ✅, Serialize/Deserialize ✅, Subtree of Another Tree ✅, Construct from Preorder/Inorder ✅, Validate BST ✅, Kth Smallest in BST ✅, Lowest Common Ancestor of BST ✅
-- **String:** Longest Substring Without Repeating ✅, Valid Anagram ✅, Group Anagrams ✅, Valid Parentheses ✅, Valid Palindrome ✅, Longest Palindromic Substring ✅
-- **Interval:** Merge Intervals ✅, Non-overlapping Intervals ✅
-- **Linked List:** Reverse Linked List ✅, Detect Cycle ✅, Merge Two Sorted Lists ✅
+- **Sorting (6):** Bubble, Merge, Quick, Insertion, Selection, Heap Sort
+- **Searching (3):** Binary Search, Linear Search, Find Minimum in Rotated Sorted Array
+- **Graph (3):** BFS, DFS, Dijkstra's Algorithm
+- **Tree (2):** BST Insert, BST Search
+- **Recursion (3):** Factorial (call stack), Fibonacci (recursion), Tower of Hanoi
+- **Array (11):** Two Sum, Best Time to Buy/Sell Stock, Contains Duplicate, Product of Array Except Self, Maximum Subarray (Kadane's), Maximum Product Subarray, 3Sum, Container With Most Water, Missing Number, Top K Frequent, Longest Consecutive Sequence
+- **Dynamic Programming (11):** Fibonacci (DP), Coin Change, House Robber, House Robber II, Longest Increasing Subsequence, Longest Common Subsequence, Word Break, Combination Sum IV, Decode Ways, Unique Paths, Jump Game
+- **String (8):** Valid Parentheses, Longest Substring Without Repeating, Longest Repeating Character Replacement, Valid Anagram, Group Anagrams, Valid Palindrome, Longest Palindromic Substring, Palindromic Substrings
+- **Interval (5):** Merge Intervals, Insert Interval, Non-overlapping Intervals, Meeting Rooms, Meeting Rooms II
+- **Linked List (6):** Reverse Linked List, Detect Cycle, Merge Two Sorted Lists, Merge K Sorted Lists, Remove Nth Node From End, Reorder List
 
-The dropdown's optgroup labels show the intended Blind-75 tallies: Array (10), DP (11), Graph (6), Tree (11), String (8), Interval (5), Linked List (6).
+### Blind 75 dropdown
+57 problems are listed. **39** open a visualizer for that exact problem (✅). **18** open a related visualizer that shows the technique the problem relies on (🔧):
+- *Search in Rotated Sorted Array* → Binary Search; *Climbing Stairs* → Fibonacci (DP)
+- *Graph:* Clone Graph, Pacific Atlantic, Number of Islands → BFS; Course Schedule, Graph Valid Tree → DFS
+- *Tree:* all 11 tree problems → BST Insert, BST Search or BFS
+
+The marker comes from the `exact` flag on each `blind75Mapping` entry.
 
 ### The planning document — `BLIND_75_MAPPING.md`
-A 424-line living spec that maps **all 75** Blind-75 problems to a status (✅ Full Visualizer / 🔧 Related pattern / 📝 To be implemented), records the pattern each problem uses, and describes *what the user should see* in the visualization. It also tracks a "Currently Available (18 visualizers)" baseline and a "High Priority To Add (Top 10)" list — i.e. it's the project's roadmap/checklist that drove the build-out.
+A 424-line spec that maps **all 75** Blind-75 problems to a status (✅ Full Visualizer / 🔧 Related pattern / 📝 To be implemented), records the pattern each problem uses, and describes *what the user should see* in the visualization. It is the project's roadmap/checklist; its "currently available" counts predate the registry.
 
 ---
 
 ## 8. The Algorithm Detection System
 
-There are two detectors, both heuristic (no ML at runtime despite the "AI" branding):
+Detection is heuristic pattern scoring (no machine learning), which makes it instant and offline-capable. There is one detector, `codeAnalyzer.js`, used by both the Code Analyzer tab and the code box on Manual Setup.
 
-### Client-side — `algorithmDetector.jsx`
-- **`algorithmPatterns`** — a large object keyed by algorithm name (`"Bubble Sort"`, `"Merge Sort"`, `"Quick Sort"`, `"Binary Search"`, `"Breadth-First Search"`, `"Dijkstra's Algorithm"`, `"Bellman-Ford Algorithm"`, `"BST Insert"`, `"Two Pointers"`, `"Sliding Window"`, `"Fast & Slow Pointers (Floyd's Cycle)"`, `"Kadane's Algorithm"`, `"Topological Sort"`, `"Union Find (Disjoint Set)"`, `"0/1 Knapsack"`, `"Longest Increasing Subsequence"`, `"Monotonic Stack"`, `"Backtracking"`, `"Prefix Sum"`, and more). Each entry carries keyword/regex signals and metadata.
-- **`analyzeStructuralSignatures(code)`** — a second pass that looks at structural cues (nested loops, `while left <= right`, queue/stack usage, recursion shape) rather than just keywords, to disambiguate.
-- **`detectAlgorithm(code)`** — the exported entry that combines the above and returns a best-guess algorithm (with graceful "No code provided" / "Unknown Algorithm" fallbacks).
+Each of 52 algorithms defines weighted signals (`[weight, RegExp]`) and optional anti-signals. The code is scored against every algorithm and the highest total wins, which avoids first-match-wins problems with overlapping names (e.g. memoized Fibonacci vs. plain recursion). Confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through `toVisualizerKey()` to find the matching visualizer. Covered by `scripts/test-detector.js`.
 
-### Code Analyzer — `codeAnalyzer.js`
-Each of 52 algorithms defines weighted signals (`[weight, RegExp]`). The code is scored against every algorithm and the highest total wins, which fixes the old first-match-wins problem with overlapping names (e.g. memoized Fibonacci vs. plain recursion). Confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Covered by `scripts/test-detector.js`.
-
-The detection rules were iterated repeatedly to handle both Python and JavaScript idioms (e.g. `for…in` vs `for…for`, `def merge_sort` vs `function mergeSort` vs `const merge =`, and binary-search bounds written as `left/right`, `l/r`, `lo/hi`, or `low/high`).
+The detection rules handle both Python and JavaScript idioms (e.g. `def merge_sort` vs `function mergeSort` vs `const merge =`, and binary-search bounds written as `left/right`, `l/r`, `lo/hi`, or `low/high`).
 
 ---
 
 ## 9. How It Was Built — Development Timeline
 
-The project's git history tells a clear, incremental story: ~5 weeks of building (Jan 22 → Feb 21, 2026), then a cleanup and deployment pass on Nov 8, 2026.
+The project's git history tells a clear, incremental story: ~5 weeks of building (Jan 22 → Feb 21, 2026), a cleanup and deployment pass on Nov 8, 2026, and a fix-and-refactor pass on Nov 10, 2026.
 
 | Date | Commit | What happened |
 |------|--------|---------------|
-| **Jan 22, 2026** | `dc145db` — *"Algorithm Visualizer"* | **Initial scaffold.** Vite+React frontend and Express backend created from scratch (18 files, ~4,500 lines incl. lock files). First version shipped with `CodeExplainer.jsx`/`.css`, a 42-line `backend.js`, and `.env`. The seed of the AI-analyzer idea. |
+| **Jan 22, 2026** | `dc145db` — *"Algorithm Visualizer"* | **Initial scaffold.** Vite+React frontend and Express backend created from scratch (18 files, ~4,500 lines incl. lock files). First version shipped with `CodeExplainer.jsx`/`.css`, a 42-line `backend.js`, and `.env`. The seed of the code-explainer idea. |
 | **Feb 4, 2026** | `b0749eb` — *"Making massive changes"* | **The pivot to a real visualizer.** Introduced `AlgorithmVisualizer.jsx` (+732 lines) and its CSS (+359), reworked `App.jsx`, and *removed* the old `CodeExplainer` files — refocusing from "explain code" to "visualize algorithms." Backend tweaked. |
-| **Feb 5, 2026** | `cb2aef8` — *"Added more algorithms"* | Big expansion of `AlgorithmVisualizer.jsx` (+1,035 lines); first real growth of `algorithmDetector.jsx`. |
+| **Feb 5, 2026** | `cb2aef8` — *"Added more algorithms"* | Big expansion of `AlgorithmVisualizer.jsx` (+1,035 lines); first real growth of the original `algorithmDetector.jsx`. |
 | **Feb 7, 2026** | `ca5813a` — *"Updated algorithm detector"* | Detector overhauled (+462 lines) with richer patterns. |
 | **Feb 8, 2026** | `ae0109c` — *"Added better rules for detecting algorithms"* | Detection accuracy pass (+198 lines in detector). |
-| **Feb 9, 2026** | `7ed6b06` — *"Added way more algorithms and making detection system better"* | Largest single jump: detector +1,334 lines, visualizer +664, CSS +814. Detection became `algorithmPatterns` + structural-signature analysis. |
+| **Feb 9, 2026** | `7ed6b06` — *"Added way more algorithms and making detection system better"* | Largest single jump: detector +1,334 lines, visualizer +664, CSS +814. |
 | **Feb 10, 2026** | `20bbc64` — *"Made new page for full visualizer"* | **The player is born.** Created `NewVisualizer.jsx` (+271) and `NewVisualizer.css` (+554); visualizer logic grew +960 lines. Split "setup" from "full-screen playback." |
 | **Feb 11, 2026** | `310eec0` — *"Added more visualizers from blind 75"* | Authored the **`BLIND_75_MAPPING.md`** roadmap (+423) and a huge Blind-75 build-out: visualizer +1,230, NewVisualizer +862, its CSS +1,541. |
-| **Feb 12, 2026** | `fa7a99b` — *"Adding backend and more visualizers"* | Re-introduced an AI tab: brought back `CodeExplainer.jsx`/`.css`, wrote the project **README** (+160), and added a massive +2,810 lines to the visualizer. Backend reworked toward the analyze endpoint. |
-| **Feb 14, 2026** | `e459d90` — *"Changed css"* | Major styling overhaul across all stylesheets (NewVisualizer.css ±805, AlgorithmVisualizer.css ±643). Backend refactored (+253/−). Added `test-backend.js` and `.claude/settings.local.json`. |
-| **Feb 21, 2026** | `30b30ee` — *"Fixed css and added more algorithms"* | Added the **`LandingPage.jsx`/`.css`** (+156/+438) marketing page, big visualizer expansion (+1,210), and broad CSS polish. App became the four-view experience it is today. |
+| **Feb 12, 2026** | `fa7a99b` — *"Adding backend and more visualizers"* | Brought back a code-analysis tab (`CodeExplainer.jsx`/`.css`), wrote the project **README** (+160), and added +2,810 lines to the visualizer. Backend reworked toward the analyze endpoint. |
+| **Feb 14, 2026** | `e459d90` — *"Changed css"* | Major styling overhaul across all stylesheets. Backend refactored. Added `test-backend.js` and `.claude/settings.local.json`. |
+| **Feb 21, 2026** | `30b30ee` — *"Fixed css and added more algorithms"* | Added the **`LandingPage.jsx`/`.css`** marketing page, big visualizer expansion (+1,210), and broad CSS polish. |
 | **Nov 8, 2026** | `15c9aa7` — *"Remove Hugging Face integration and untracked .env"* | Removed the committed `backend/.env` (unused Hugging Face key) and unused `node-fetch`; added a root `.gitignore`. |
-| **Nov 8, 2026** | `6e402a3`, `e5b29f4` | New weighted detector with confidence + alternatives, `/health` endpoint, detector tests; UI shows confidence and alternatives. |
+| **Nov 8, 2026** | `6e402a3`, `e5b29f4` | New weighted detector with confidence + alternatives, detector tests; UI shows confidence and alternatives. |
 | **Nov 8, 2026** | `d6fdcc2` and follow-up | **Went frontend-only.** Detector moved into the browser as `codeAnalyzer.js`, the Express backend was deleted, tests moved to `frontend/scripts/`, and the site was deployed to Vercel. |
+| **Nov 10, 2026** | `8de2d63` → `f10a103` | Fixed the analyzer → setup handoff crash (Blind 75 vs. visualizer key names), per-algorithm example inputs and input checks, bar scaling with negatives, playback speed, a dropdown built from data, and level-based graph layout with string node ids. |
+| **Nov 10, 2026** | `b3c09c4` | Keyboard shortcuts, step slider, hash routing, and analyzer labels changed to "Code Analyzer" / "Detect Algorithm" to reflect pattern scoring. |
+| **Nov 10, 2026** | `bc193d8`, `b909af9` | Removed the setup screen's unused built-in player, merged to one detector (deleted `algorithmDetector.jsx`), and cleared all lint errors. |
+| **Nov 10, 2026** | `69c8f9d` | **The registry.** Moved the 58 step generators unchanged into `src/algorithms/<category>.js` and drove the whole setup screen from `registry.js`; `AlgorithmVisualizer.jsx` went from 7,434 to ~400 lines. |
+| **Nov 10, 2026** | `573c674` and follow-ups | Generator fixes (Maximum Product Subarray text, Dijkstra 0 weights), keeping custom input after Back, 🔧 markers for stand-in Blind 75 visualizers, non-overlapping bar labels, compact controls on short screens, CSS cleanup, and this documentation update. |
 
-**Narrative arc:** the project started as an *AI code-explainer*, pivoted hard into a *step-by-step algorithm visualizer*, then systematically expanded to cover the Blind 75 (driven by the mapping doc), grew a dedicated full-screen player, folded the AI analyzer back in as a secondary feature, got a landing page and a visual polish pass, and was finally simplified into a static site and deployed.
+**Narrative arc:** the project started as a *code-explainer*, pivoted hard into a *step-by-step algorithm visualizer*, systematically expanded to cover the Blind 75, grew a dedicated full-screen player, folded code detection back in as a secondary feature, got a landing page and a visual polish pass, was simplified into a static site, and was then reorganized around a single algorithm registry.
 
 ---
 
@@ -234,12 +244,16 @@ The project's git history tells a clear, incremental story: ~5 weeks of building
 cd frontend
 npm install
 npm run dev          # → http://localhost:5173
-npm test             # detection tests
+npm test             # detector, registry/handoff and generator tests
+npm run lint
+npm run build
 ```
 
-**Using the AI Analyzer:** open the *🤖 AI Code Analyzer* tab → paste code (or "Load Example") → *✨ Analyze with AI* → review the detected algorithm + explanation → *Visualize This Algorithm →*.
+**Using the Code Analyzer:** open the *🔍 Code Analyzer* tab → paste code (or "Load Example") → *🔍 Detect Algorithm* → review the detected algorithm + explanation → *Visualize This Algorithm →*.
 
-**Using Manual Setup:** open *📊 Manual Setup* → pick an algorithm → fill the adaptive input fields → *Start Full Visualization*.
+**Using Manual Setup:** open *📊 Manual Setup* → pick an algorithm or Blind 75 problem → adjust the example input → *Generate Visualization*.
+
+**Adding an algorithm:** add its generator to `frontend/src/algorithms/<category>.js`, add an entry to `registry.js`, and run `npm test` (it fails if the example doesn't produce steps).
 
 **Troubleshooting:**
 - *Port 5173 in use* → `npm run dev -- --port 3000`.
@@ -248,25 +262,26 @@ npm test             # detection tests
 
 ## 11. Current State & Notable Details
 
-- **"AI" is heuristic, not ML.** Despite the branding, detection is fast deterministic pattern-matching, which makes the analyzer instant and offline-capable. The original Hugging Face integration has been fully removed.
-- **One giant component.** `AlgorithmVisualizer.jsx` is ~7,400 lines and holds nearly all algorithm logic. This is the natural place to split/refactor if the project grows.
-- **Two detectors to keep in sync.** `algorithmDetector.jsx` (Manual Setup) and `codeAnalyzer.js` (Code Analyzer) are independent; a pattern improvement in one doesn't automatically apply to the other. Merging them is a natural next step.
+- **Heuristic detection.** The Code Analyzer is deterministic pattern scoring, so it is instant and works offline. The original Hugging Face integration has been fully removed.
+- **Registry-driven.** Algorithm metadata, inputs and step generation live in `src/algorithms/`; the setup screen has no per-algorithm code.
+- **One detector.** `codeAnalyzer.js` is the only detector; the older `algorithmDetector.jsx` was removed.
 - **Old secret in history.** `backend/.env` (an unused Hugging Face key) was removed from the repo, but it remains in older commits, so the key should be revoked on Hugging Face.
-- **Light testing, no CI.** `npm test` runs 11 detection cases; there's no CI pipeline. ESLint reports 10 pre-existing errors in older files that don't affect the build.
-- **No router/state lib by design.** View routing is a single `useState`; state is local. Lightweight and dependency-free.
-- **Blind 75 not 100% complete.** The mapping doc still lists 📝 "to be implemented" items (e.g. several backtracking, trie, heap, and matrix problems), so the catalog is intentionally a work in progress.
+- **Tests, no CI.** `npm test` runs detector, registry/handoff and generator tests, and `npm run lint` is clean; there's no CI pipeline.
+- **No router/state lib by design.** Routing is a small hash parser in `App.jsx`; state is local. Lightweight and dependency-free.
+- **Blind 75 not 100% exact.** 18 of the 57 listed problems use a related visualizer (🔧), and `BLIND_75_MAPPING.md` lists problems still to implement (backtracking, trie, heap, matrix).
+- **`PROJECT_DOCUMENTATION.html`** is an older rendered copy of this document and has not been regenerated.
 
 ---
 
 ## 12. Project Metrics
 
-- **Total source (excluding lock files / node_modules):** ~15,900 lines across JSX + CSS + JS.
-- **Largest files:** `AlgorithmVisualizer.jsx` (7,434), `NewVisualizer.css` (2,428), `algorithmDetector.jsx` (1,594), `AlgorithmVisualizer.css` (1,436), `NewVisualizer.jsx` (1,264).
-- **Algorithms with full visualizers:** 60+ entries in the dropdown (foundational + Blind 75).
-- **Step generators:** ~45 distinct `generate…Steps` functions.
-- **Commits:** 16, spanning Jan 22 – Nov 8, 2026.
+- **Source (JSX + JS + CSS in `frontend/src`):** ~13,900 lines.
+- **Largest files:** `NewVisualizer.css` (2,585), `NewVisualizer.jsx` (1,471), `algorithms/array.js` (1,294), `algorithms/dynamicProgramming.js` (933), `AlgorithmVisualizer.css` (897), `algorithms/registry.js` (867).
+- **Visualizers:** 58 registry entries in 10 categories, each with its own step generator.
+- **Detector coverage:** 52 algorithms in `codeAnalyzer.js`.
+- **Commits:** 30+, spanning Jan 22 – Nov 10, 2026.
 - **License:** ISC.
 
 ---
 
-*Document generated from a full read of the repository: source files, `README.md`, `BLIND_75_MAPPING.md`, `package.json` manifests, and the complete git history. Last updated Nov 8, 2026.*
+*Document generated from a full read of the repository: source files, `README.md`, `BLIND_75_MAPPING.md`, `package.json` manifests, and the git history. Last updated Nov 10, 2026.*
