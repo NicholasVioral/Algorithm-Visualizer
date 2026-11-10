@@ -2635,3 +2635,40 @@
   font-size: 1.2rem;
   margin-top: 0.1rem;
 }
+
+/* ── Compact controls on short screens ──
+   The sticky controls bar is three rows tall (slider, buttons, shortcut hint).
+   On short viewports, fit the slider and buttons in one row and drop the hint
+   so the bar doesn't cover the visualization. */
+@media (max-height: 700px) {
+  .viz-controls {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin-top: 1rem;
+    bottom: 0.5rem;
+  }
+
+  .step-scrubber {
+    flex: 1 1 160px;
+    gap: 0.5rem;
+  }
+
+  .step-scrubber-label {
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+
+  .viz-controls .control-btn {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  .viz-controls .speed-btn {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .shortcut-hint {
+    display: none;
+  }
+}
