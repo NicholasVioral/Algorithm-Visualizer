@@ -87,18 +87,29 @@ The analyzer uses weighted pattern scoring (`frontend/src/codeAnalyzer.js`), not
 Algorithm-Visualizer/
 ├── frontend/
 │   ├── src/
-│   │   ├── App.jsx                  # Main app with view routing
+│   │   ├── App.jsx                  # Main app with hash routing (#/setup, #/analyzer, #/visualize/<key>)
 │   │   ├── LandingPage.jsx          # Landing page
-│   │   ├── AlgorithmVisualizer.jsx  # Manual setup + step generators
+│   │   ├── AlgorithmVisualizer.jsx  # Manual setup screen
 │   │   ├── CodeExplainer.jsx        # Code analyzer tab
-│   │   ├── codeAnalyzer.js          # Weighted detector used by the analyzer tab
-│   │   ├── algorithmDetector.jsx    # Older detector used by Manual Setup
-│   │   └── NewVisualizer.jsx        # Full-screen visualization player
-│   ├── scripts/test-detector.js     # Detection tests (npm test)
+│   │   ├── codeAnalyzer.js          # Weighted pattern detector (analyzer tab and setup code box)
+│   │   ├── algorithmNames.js        # Blind 75 / analyzer names -> visualizer keys
+│   │   ├── NewVisualizer.jsx        # Full-screen visualization player
+│   │   └── algorithms/
+│   │       ├── registry.js          # One entry per algorithm: text, inputs, example, parser, generator
+│   │       └── <category>.js        # Step generators (sorting.js, graph.js, ...)
+│   ├── scripts/
+│   │   ├── test-detector.js         # Detection tests (npm test)
+│   │   └── test-handoff.js          # Registry, analyzer and Blind 75 consistency tests (npm test)
 │   └── package.json
 ├── BLIND_75_MAPPING.md              # Blind 75 coverage roadmap
 └── README.md
 ```
+
+### Adding an algorithm
+
+1. Add its step generator to the matching `frontend/src/algorithms/<category>.js`.
+2. Add an entry to `frontend/src/algorithms/registry.js` with its title, description, complexity, category, `inputType`, `example`, `parseInput` and `generate`.
+3. Run `npm test`. It fails if the example doesn't produce steps, or if a Code Analyzer or Blind 75 name points at something missing.
 
 ## Deployment
 

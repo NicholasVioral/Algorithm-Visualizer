@@ -1,7 +1,7 @@
-import { algorithmSummaries } from './algorithmSummaries.js';
+import { registry } from './algorithms/registry.js';
 
 // Blind 75 problem keys (also used by the Code Analyzer) mapped to the
-// visualizer that shows them. `algo` must be a key in algorithmSummaries.
+// visualizer that shows them. `algo` must be a key in the algorithm registry.
 export const blind75Mapping = {
   // Array
   'two-sum': { algo: 'twosum', category: 'Array', available: true },
@@ -79,8 +79,8 @@ export const blind75Mapping = {
 // key) into a key the setup screen can open. Returns null if there is none.
 export function toVisualizerKey(key) {
   if (!key) return null;
-  if (algorithmSummaries[key]) return key;
+  if (registry[key]) return key;
   const mapped = blind75Mapping[key];
-  if (mapped && mapped.available && algorithmSummaries[mapped.algo]) return mapped.algo;
+  if (mapped && mapped.available && registry[mapped.algo]) return mapped.algo;
   return null;
 }
