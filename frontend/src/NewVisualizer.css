@@ -2599,3 +2599,39 @@
     display: none;
   }
 }
+
+/* ── Pointer labels (FIRST/SECOND, LEFT/MID/RIGHT) above bars ──
+   Anchored to the top of their bar's column so they never cover the bar, with
+   room reserved at the top of the chart so the tallest bar's label still fits. */
+.array-display {
+  --indicator-space: 132px;
+  padding-top: var(--indicator-space);
+}
+
+.array-display .bar-indicator {
+  top: auto;
+  bottom: calc(100% + 4px);
+  gap: 0.25rem;
+}
+
+.array-display .arrow {
+  font-size: 2rem;
+  line-height: 1;
+  animation-name: bounce-small;
+}
+
+@keyframes bounce-small {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.array-display .label {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.array-display .label-value {
+  font-size: 1.2rem;
+  margin-top: 0.1rem;
+}
