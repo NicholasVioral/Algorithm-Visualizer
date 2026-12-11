@@ -200,9 +200,25 @@ A 424-line spec that maps **all 75** Blind-75 problems to a status (✅ Full Vis
 
 Detection is heuristic pattern scoring (no machine learning), which makes it instant and offline-capable. There is one detector, `codeAnalyzer.js`, used by both the Code Analyzer tab and the code box on Manual Setup.
 
-Each of 52 algorithms defines weighted signals (`[weight, RegExp]`) and optional anti-signals. The code is scored against every algorithm and the highest total wins, which avoids first-match-wins problems with overlapping names (e.g. memoized Fibonacci vs. plain recursion). Confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through `toVisualizerKey()` to find the matching visualizer. Covered by `scripts/test-detector.js`.
+**Preprocessing.** Before scoring, `prepare()` splits the code into three views:
 
-The detection rules handle both Python and JavaScript idioms (e.g. `def merge_sort` vs `function mergeSort` vs `const merge =`, and binary-search bounds written as `left/right`, `l/r`, `lo/hi`, or `low/high`).
+- **names**: the functions and classes the code declares (Python `def`, JS `function`/arrow functions, Java/C++ methods), lower-cased with separators removed, so `merge_sort` and `mergeSort` both become `mergesort`.
+- **comments**: comment and docstring text. Comments often mention *other* algorithms ("faster than bubble sort"), so they only count weakly.
+- **body**: the code with comments removed and syntax normalized across languages (`&&` → `and`, `null`/`nil`/`nullptr` → `None`, `Math.max(` → `max(`, `Infinity`/`INT_MAX`/`float('inf')` → `INF`, ...).
+
+**Scoring.** Each of 52 algorithms has a `names` pattern and weighted structural `signals`, plus optional `anti` signals. A declared function name matching the algorithm scores 10; the same name only in a comment scores 4. Structural signals match the body and are written to work without naming conventions, e.g. an adjacent-element comparison `a[k] > a[k + 1]` (Bubble Sort), `max(x, run + x)` (Kadane), recursion on both sides of a partition index (Quick Sort), or `.next = prev` where `prev` started as `None` (Reverse Linked List). A signal is either a regex or a function of the prepared code. The highest total wins if it reaches a minimum score; confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through `toVisualizerKey()` to find the matching visualizer.
+
+**Measuring accuracy.** `npm run benchmark` scores the detector on two sets of Python, JavaScript, Java and C++ snippets:
+
+- `scripts/detector-corpus.js` is the tuning set: standard solutions, "blind" solutions with generic names (`solve`, `go`) and no comments, and traps whose comments name the wrong algorithm. `npm test` fails if accuracy here drops below 95%.
+- `scripts/detector-holdout.js` holds cases that were written after tuning and are never tuned on, so it gives an honest estimate for unseen code. When a held-out miss is fixed, the case moves to the tuning set and a fresh case replaces it.
+
+| Detector | Tuning set (108) | Held-out set (30) |
+|----------|------------------|-------------------|
+| Before preprocessing and structural signals | 53.7% | 23.3% |
+| Current | 100% | 96.7% |
+
+`scripts/test-detector.js` keeps the original regression cases.
 
 ---
 

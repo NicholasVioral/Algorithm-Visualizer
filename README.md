@@ -38,7 +38,8 @@ The app starts on **http://localhost:5173** (or another port if 5173 is busy).
 |---------|--------------|
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm test` | Run the code-analyzer detection tests |
+| `npm test` | Run the detection, benchmark, handoff and generator tests |
+| `npm run benchmark` | Score detector accuracy on the tuning and held-out sets (`--verbose` lists misses) |
 | `npm run lint` | Run ESLint |
 
 ## Using the App
@@ -91,14 +92,17 @@ Algorithm-Visualizer/
 │   │   ├── LandingPage.jsx          # Landing page
 │   │   ├── AlgorithmVisualizer.jsx  # Manual setup screen
 │   │   ├── CodeExplainer.jsx        # Code analyzer tab
-│   │   ├── codeAnalyzer.js          # Weighted pattern detector (analyzer tab and setup code box)
+│   │   ├── codeAnalyzer.js          # Detector: preprocessing + weighted structural signals (analyzer tab and setup code box)
 │   │   ├── algorithmNames.js        # Blind 75 / analyzer names -> visualizer keys
 │   │   ├── NewVisualizer.jsx        # Full-screen visualization player
 │   │   └── algorithms/
 │   │       ├── registry.js          # One entry per algorithm: text, inputs, example, parser, generator
 │   │       └── <category>.js        # Step generators (sorting.js, graph.js, ...)
 │   ├── scripts/
-│   │   ├── test-detector.js         # Detection tests (npm test)
+│   │   ├── test-detector.js         # Detection regression tests (npm test)
+│   │   ├── benchmark-detector.js    # Detector accuracy benchmark (npm run benchmark)
+│   │   ├── detector-corpus.js       # Benchmark tuning set
+│   │   ├── detector-holdout.js      # Benchmark held-out set (never tuned on)
 │   │   └── test-handoff.js          # Registry, analyzer and Blind 75 consistency tests (npm test)
 │   └── package.json
 ├── BLIND_75_MAPPING.md              # Blind 75 coverage roadmap
@@ -130,7 +134,7 @@ npx vercel deploy --prod
 
 Contributions are welcome:
 - Add more algorithm visualizations
-- Improve detection rules in `codeAnalyzer.js` (and add a case to `scripts/test-detector.js`)
+- Improve detection rules in `codeAnalyzer.js` (add a case to `scripts/detector-corpus.js` and check `npm run benchmark`)
 - Enhance the UI/UX
 - Fix bugs or add features
 
