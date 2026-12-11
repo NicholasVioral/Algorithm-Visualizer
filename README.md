@@ -40,6 +40,7 @@ The app starts on **http://localhost:5173** (or another port if 5173 is busy).
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run the detection, benchmark, handoff and generator tests |
 | `npm run benchmark` | Score detector accuracy on the tuning and held-out sets (`--verbose` lists misses) |
+| `npm run stress` | Run 178 programs, named and anonymized, through the detector, including algorithms it does not support (`--fails`, `--json <path>`) |
 | `npm run lint` | Run ESLint |
 
 ## Using the App
@@ -103,6 +104,8 @@ Algorithm-Visualizer/
 │   │   ├── benchmark-detector.js    # Detector accuracy benchmark (npm run benchmark)
 │   │   ├── detector-corpus.js       # Benchmark tuning set
 │   │   ├── detector-holdout.js      # Benchmark held-out set (never tuned on)
+│   │   ├── algorithm-corpus.js      # Stress-test corpus: 178 programs, supported and unsupported
+│   │   ├── stress-test.js           # Stress-test runner (npm run stress)
 │   │   └── test-handoff.js          # Registry, analyzer and Blind 75 consistency tests (npm test)
 │   └── package.json
 ├── BLIND_75_MAPPING.md              # Blind 75 coverage roadmap
