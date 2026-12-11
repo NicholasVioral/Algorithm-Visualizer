@@ -397,6 +397,15 @@ def solve(root):
             if n.right: q.append(n.right)
         out.append(row)
     return out` },
+  { expect: 'level-order', lang: 'js', variant: 'blind', code: `function go(root) {
+  const rows = [];
+  let layer = root ? [root] : [];
+  while (layer.length) {
+    rows.push(layer.map((n) => n.val));
+    layer = layer.flatMap((n) => [n.left, n.right].filter(Boolean));
+  }
+  return rows;
+}` },
   { expect: 'validate-bst', lang: 'js', variant: 'named', code: `function isValidBST(root, lo = -Infinity, hi = Infinity) {
   if (!root) return true;
   if (root.val <= lo || root.val >= hi) return false;

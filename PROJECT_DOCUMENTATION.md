@@ -213,10 +213,10 @@ Detection is heuristic pattern scoring (no machine learning), which makes it ins
 - `scripts/detector-corpus.js` is the tuning set: standard solutions, "blind" solutions with generic names (`solve`, `go`) and no comments, and traps whose comments name the wrong algorithm. `npm test` fails if accuracy here drops below 95%.
 - `scripts/detector-holdout.js` holds cases that were written after tuning and are never tuned on, so it gives an honest estimate for unseen code. When a held-out miss is fixed, the case moves to the tuning set and a fresh case replaces it.
 
-| Detector | Tuning set (108) | Held-out set (30) |
+| Detector | Tuning set | Held-out set |
 |----------|------------------|-------------------|
-| Before preprocessing and structural signals | 53.7% | 23.3% |
-| Current | 100% | 96.7% |
+| Before preprocessing and structural signals | 53.7% (of 108) | 23.3% (of 30) |
+| Current | 100% (of 109) | 96.7% (of 30) |
 
 `scripts/test-detector.js` keeps the original regression cases.
 

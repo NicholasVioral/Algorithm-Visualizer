@@ -387,6 +387,13 @@ export const ALGORITHMS = [
     signals: [
       [6, (ctx) => /\.left\b/.test(ctx.body) && /popleft|\.shift\(\)|\.poll\(\)|\.front\(\)|\bqueue\b/i.test(ctx.body)],
       [5, /range\(\s*len\(\s*\w+\s*\)\s*\)|\w+\s*=\s*\w+\.(size\(\)|length)\s*;?\s*$[\s\S]{0,80}for/m],
+      // Queue-free BFS: the whole level is rebuilt from its own nodes' children,
+      // e.g. `layer = layer.flatMap(n => [n.left, n.right])` or
+      // `level = [c for n in level for c in (n.left, n.right) if c]`.
+      [8, (ctx) => ctx.body.split('\n').some((line) => {
+        const m = /^\s*(?:let\s+|const\s+|var\s+)?(\w+)\s*=(?!=)(.*)$/.exec(line);
+        return m && new RegExp(`\\b${m[1]}\\b`).test(m[2]) && /\.left\b/.test(m[2]) && /\.right\b/.test(m[2]);
+      })],
     ],
   },
   {

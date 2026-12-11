@@ -357,10 +357,10 @@
 <p><strong>Scoring.</strong> Each of 52 algorithms has a <code>names</code> pattern and weighted structural <code>signals</code>, plus optional <code>anti</code> signals. A declared function name matching the algorithm scores 10; the same name only in a comment scores 4. Structural signals match the body and are written to work without naming conventions, e.g. an adjacent-element comparison <code>a[k] &gt; a[k + 1]</code> (Bubble Sort), <code>max(x, run + x)</code> (Kadane), recursion on both sides of a partition index (Quick Sort), or <code>.next = prev</code> where <code>prev</code> started as <code>None</code> (Reverse Linked List). The highest total wins if it reaches a minimum score; confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through <code>toVisualizerKey()</code> to find the matching visualizer.</p>
 <p><strong>Measuring accuracy.</strong> <code>npm run benchmark</code> scores the detector on two sets of Python, JavaScript, Java and C++ snippets: <code>scripts/detector-corpus.js</code>, the tuning set (standard solutions, &quot;blind&quot; solutions with generic names and no comments, and traps whose comments name the wrong algorithm; <code>npm test</code> fails below 95%), and <code>scripts/detector-holdout.js</code>, cases written after tuning and never tuned on, which gives an honest estimate for unseen code.</p>
 <table>
-<thead><tr><th>Detector</th><th>Tuning set (108)</th><th>Held-out set (30)</th></tr></thead>
+<thead><tr><th>Detector</th><th>Tuning set</th><th>Held-out set</th></tr></thead>
 <tbody>
-<tr><td>Before preprocessing and structural signals</td><td>53.7%</td><td>23.3%</td></tr>
-<tr><td>Current</td><td>100%</td><td>96.7%</td></tr>
+<tr><td>Before preprocessing and structural signals</td><td>53.7% (of 108)</td><td>23.3% (of 30)</td></tr>
+<tr><td>Current</td><td>100% (of 109)</td><td>96.7% (of 30)</td></tr>
 </tbody>
 </table>
 <p><code>scripts/test-detector.js</code> keeps the original regression cases.</p>
