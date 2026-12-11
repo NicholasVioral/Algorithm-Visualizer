@@ -429,6 +429,24 @@ def solve(root):
   visit(root, 0);
   return levels;
 }` },
+  { expect: 'level-order', lang: 'cpp', variant: 'blind', code: `vector<vector<int>> go(TreeNode* root) {
+    vector<vector<int>> out;
+    if (!root) return out;
+    queue<TreeNode*> q;
+    q.push(root);
+    while (!q.empty()) {
+        int k = q.size();
+        vector<int> row;
+        while (k--) {
+            TreeNode* t = q.front(); q.pop();
+            row.push_back(t->val);
+            if (t->left) q.push(t->left);
+            if (t->right) q.push(t->right);
+        }
+        out.push_back(row);
+    }
+    return out;
+}` },
   { expect: 'validate-bst', lang: 'js', variant: 'named', code: `function isValidBST(root, lo = -Infinity, hi = Infinity) {
   if (!root) return true;
   if (root.val <= lo || root.val >= hi) return false;

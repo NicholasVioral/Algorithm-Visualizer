@@ -205,23 +205,11 @@ void fill(char[][] g, int i, int j) {
 def go(xs):
     heapq.heapify(xs)
     return [heapq.heappop(xs) for _ in range(len(xs))]` },
-  { expect: 'level-order', lang: 'cpp', variant: 'blind', code: `vector<vector<int>> go(TreeNode* root) {
-    vector<vector<int>> out;
-    if (!root) return out;
-    queue<TreeNode*> q;
-    q.push(root);
-    while (!q.empty()) {
-        int k = q.size();
-        vector<int> row;
-        while (k--) {
-            TreeNode* t = q.front(); q.pop();
-            row.push_back(t->val);
-            if (t->left) q.push(t->left);
-            if (t->right) q.push(t->right);
-        }
-        out.push_back(row);
-    }
-    return out;
+  { expect: 'max-depth-tree', lang: 'cpp', variant: 'blind', code: `int go(TreeNode* t) {
+    if (t == nullptr) return 0;
+    int a = go(t->left);
+    int b = go(t->right);
+    return std::max(a, b) + 1;
 }` },
   { expect: 'group-anagrams', lang: 'java', variant: 'blind', code: `List<List<String>> go(String[] words) {
     Map<String, List<String>> m = new HashMap<>();

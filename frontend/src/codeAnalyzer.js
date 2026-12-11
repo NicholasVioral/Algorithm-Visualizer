@@ -5,7 +5,7 @@
 //              separators removed ("merge_sort", "mergeSort" -> "mergesort")
 //   comments - comment and docstring text, also squashed to lower case
 //   body     - the code with comments removed and syntax normalized across
-//              languages (&& -> and, null/nil/nullptr -> None, Math.max -> max ...)
+//              languages (&& -> and, t->left -> t.left, null/nil/nullptr -> None, Math.max -> max ...)
 //
 // Each algorithm then scores:
 //   NAME_WEIGHT     if `names` matches a declared function/class name
@@ -87,6 +87,7 @@ function normalize(body) {
     .replace(/\bTrue\b/g, 'true')
     .replace(/\bFalse\b/g, 'false')
     .replace(/\bstd::/g, '')
+    .replace(/([\w)\]])->(?=[A-Za-z_])/g, '$1.') // C++ t->left -> t.left (spaced Java lambdas untouched)
     .replace(/\b(?:Math|math)\.(max|min|abs|floor|ceil)\s*\(/g, '$1(')
     .replace(/\bInteger\.MAX_VALUE\b|\bINT_MAX\b|\bNumber\.MAX_SAFE_INTEGER\b|\bInfinity\b|float\(\s*['"]inf['"]\s*\)|math\.inf/g, 'INF');
 }
@@ -397,7 +398,7 @@ export const ALGORITHMS = [
       // Recursive DFS that files nodes by depth: when the depth equals the number
       // of levels so far, start a new empty level (`if d == len(res): res.append([])`).
       [8, /(?:==\s*(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))|(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))\s*==)[\s\S]{0,60}?\.(?:append|push|add|push_back|emplace_back)\(\s*(?:\[\s*\]|\{\s*\}|new\s+\w+|vector|list\(\s*\)|\))/],
-      [4, /\w+\(\s*\w+(?:\.|->)left\s*,\s*\w+\s*\+\s*1\b/],
+      [4, /\w+\(\s*\w+\.left\s*,\s*\w+\s*\+\s*1\b/],
     ],
   },
   {
