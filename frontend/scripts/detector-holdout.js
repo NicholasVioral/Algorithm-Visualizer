@@ -205,11 +205,13 @@ void fill(char[][] g, int i, int j) {
 def go(xs):
     heapq.heapify(xs)
     return [heapq.heappop(xs) for _ in range(len(xs))]` },
-  { expect: 'max-depth-tree', lang: 'cpp', variant: 'blind', code: `int go(TreeNode* t) {
-    if (t == nullptr) return 0;
-    int a = go(t->left);
-    int b = go(t->right);
-    return std::max(a, b) + 1;
+  { expect: 'invert-tree', lang: 'java', variant: 'blind', code: `TreeNode go(TreeNode t) {
+    if (t == null) return null;
+    TreeNode l = go(t.left);
+    TreeNode r = go(t.right);
+    t.left = r;
+    t.right = l;
+    return t;
 }` },
   { expect: 'group-anagrams', lang: 'java', variant: 'blind', code: `List<List<String>> go(String[] words) {
     Map<String, List<String>> m = new HashMap<>();

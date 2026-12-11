@@ -366,6 +366,37 @@ def solve(n, edges):
     if not node:
         return 0
     return max(solve(node.left), solve(node.right)) + 1` },
+  { expect: 'max-depth-tree', lang: 'cpp', variant: 'blind', code: `int go(TreeNode* t) {
+    if (t == nullptr) return 0;
+    int a = go(t->left);
+    int b = go(t->right);
+    return std::max(a, b) + 1;
+}` },
+  { expect: 'max-depth-tree', lang: 'js', variant: 'blind', code: `const go = (n) => {
+  if (!n) return 0;
+  const x = go(n.left);
+  const y = go(n.right);
+  return Math.max(x, y) + 1;
+};` },
+  // Diameter and Balanced Tree share max-depth's shape but have no visualizer: no match expected.
+  { expect: null, lang: 'py', variant: 'trap', code: `def go(root):
+    best = 0
+    def h(n):
+        nonlocal best
+        if not n: return 0
+        l = h(n.left)
+        r = h(n.right)
+        best = max(best, l + r)
+        return max(l, r) + 1
+    h(root)
+    return best` },
+  { expect: null, lang: 'py', variant: 'trap', code: `def go(root):
+    def h(n):
+        if not n: return 0
+        a, b = h(n.left), h(n.right)
+        if a < 0 or b < 0 or abs(a - b) > 1: return -1
+        return 1 + max(a, b)
+    return h(root) >= 0` },
   { expect: 'level-order', lang: 'java', variant: 'named', code: `List<List<Integer>> levelOrder(TreeNode root) {
     List<List<Integer>> res = new ArrayList<>();
     if (root == null) return res;

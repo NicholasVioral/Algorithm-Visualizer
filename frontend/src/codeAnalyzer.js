@@ -149,6 +149,15 @@ function maxOfSum(body) {
   return out;
 }
 // Kadane: best = max(x, run + x)
+// Variable names holding a tree node's left and right recursive results,
+// from `a = f(t.left); b = f(t.right)` or `a, b = f(t.left), f(t.right)`.
+const childDepths = (body) => {
+  const pair = /(\w+)\s*,\s*(\w+)\s*=\s*\w+\(\s*\w+\.left\s*\)\s*,\s*\w+\(\s*\w+\.right\s*\)/.exec(body);
+  if (pair) return [pair[1], pair[2]];
+  const l = /(\w+)\s*=\s*\w+\(\s*\w+\.left\s*\)/.exec(body);
+  const r = /(\w+)\s*=\s*\w+\(\s*\w+\.right\s*\)/.exec(body);
+  return l && r && l[1] !== r[1] ? [l[1], r[1]] : [];
+};
 const kadaneStep = (ctx) => maxOfSum(ctx.body).some(({ a, c }) => a === c);
 // House Robber: max(skip, prev + value), where value is not the loop index's
 // element added to the index (that is Jump Game) and not a constant (LIS).
@@ -377,7 +386,19 @@ export const ALGORITHMS = [
     names: /maxdepth|treeheight|^height$|^depth$/,
     signals: [
       [8, /1\s*\+\s*max\s*\([^\n]*\.left[^\n]*\.right|max\s*\([^\n]*\.left[^\n]*\.right[^\n]*\)\s*\+\s*1/],
+      // Same thing with each side's depth saved first: a = f(t.left); b = f(t.right); return max(a, b) + 1
+      [8, (ctx) => {
+        const [l, r] = childDepths(ctx.body);
+        if (!l) return false;
+        const pair = `(?:${l}\\s*,\\s*${r}|${r}\\s*,\\s*${l})`;
+        return new RegExp(`max\\(\\s*${pair}\\s*\\)\\s*\\+\\s*1|1\\s*\\+\\s*max\\(\\s*${pair}\\s*\\)`).test(ctx.body);
+      }],
     ],
+    // Diameter and Balanced Tree save both child depths too, then add or compare them.
+    anti: [[6, (ctx) => {
+      const [l, r] = childDepths(ctx.body);
+      return Boolean(l) && new RegExp(`\\b(?:${l}\\s*\\+\\s*${r}|${r}\\s*\\+\\s*${l}|abs\\(\\s*(?:${l}\\s*-\\s*${r}|${r}\\s*-\\s*${l}))\\b`).test(ctx.body);
+    }]],
   },
   {
     key: 'level-order',
@@ -475,7 +496,8 @@ export const ALGORITHMS = [
       'This looks like **House Robber** - a DP choosing the max sum of non-adjacent elements. Time complexity: O(n).',
     names: /^rob$|^robhouse|houserobber/,
     signals: [[8, robberStep], [2, /\b(houses?|rob)\b/i]],
-    anti: [[8, kadaneStep]],
+    // Tree DFS like Diameter (best = max(best, l + r)) has the same shape, but this is the array problem.
+    anti: [[8, kadaneStep], [6, /\.left\b[\s\S]*\.right\b/]],
   },
   {
     key: 'longest-common-subsequence',
