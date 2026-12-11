@@ -217,7 +217,7 @@ Detection is heuristic pattern scoring (no machine learning), which makes it ins
 | Detector | Tuning set | Held-out set |
 |----------|------------------|-------------------|
 | Before preprocessing and structural signals | 53.7% (of 108) | 23.3% (of 30) |
-| Current | 100% (of 117) | 100% (of 30) |
+| Current | 100% (of 123) | 86.7% (of 45) |
 
 `scripts/test-detector.js` keeps the original regression cases.
 

@@ -224,4 +224,169 @@ def go(xs):
     }
     return new ArrayList<>(m.values());
 }` },
+  { expect: '3sum', lang: 'py', variant: 'blind', code: `def go(nums):
+    nums.sort()
+    res = []
+    for i in range(len(nums) - 2):
+        if i > 0 and nums[i] == nums[i - 1]:
+            continue
+        j, k = i + 1, len(nums) - 1
+        while j < k:
+            s = nums[i] + nums[j] + nums[k]
+            if s < 0:
+                j += 1
+            elif s > 0:
+                k -= 1
+            else:
+                res.append([nums[i], nums[j], nums[k]])
+                while j < k and nums[j] == nums[j + 1]:
+                    j += 1
+                j += 1
+                k -= 1
+    return res` },
+  { expect: 'clone-graph', lang: 'js', variant: 'blind', code: `function go(node, seen = new Map()) {
+  if (!node) return null;
+  if (seen.has(node)) return seen.get(node);
+  const copy = { val: node.val, neighbors: [] };
+  seen.set(node, copy);
+  for (const nb of node.neighbors) copy.neighbors.push(go(nb, seen));
+  return copy;
+}` },
+  { expect: 'course-schedule', lang: 'py', variant: 'blind', code: `from collections import defaultdict, deque
+def go(n, prereqs):
+    adj = defaultdict(list)
+    indeg = [0] * n
+    for a, b in prereqs:
+        adj[b].append(a)
+        indeg[a] += 1
+    q = deque(i for i in range(n) if indeg[i] == 0)
+    done = 0
+    while q:
+        u = q.popleft()
+        done += 1
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    return done == n` },
+  { expect: 'longest-increasing-subsequence', lang: 'js', variant: 'blind', code: `function go(a) {
+  const tails = [];
+  for (const x of a) {
+    let lo = 0, hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tails[mid] < x) lo = mid + 1; else hi = mid;
+    }
+    tails[lo] = x;
+  }
+  return tails.length;
+}` },
+  { expect: 'product-except-self', lang: 'cpp', variant: 'blind', code: `vector<int> go(vector<int>& a) {
+    int n = a.size();
+    vector<int> out(n, 1);
+    int left = 1;
+    for (int i = 0; i < n; i++) { out[i] = left; left *= a[i]; }
+    int right = 1;
+    for (int i = n - 1; i >= 0; i--) { out[i] *= right; right *= a[i]; }
+    return out;
+}` },
+  { expect: 'remove-nth', lang: 'java', variant: 'blind', code: `ListNode go(ListNode head, int n) {
+    ListNode dummy = new ListNode(0, head);
+    ListNode fast = head, slow = dummy;
+    for (int i = 0; i < n; i++) fast = fast.next;
+    while (fast != null) { fast = fast.next; slow = slow.next; }
+    slow.next = slow.next.next;
+    return dummy.next;
+}` },
+  { expect: 'word-break', lang: 'py', variant: 'blind', code: `def go(s, words):
+    words = set(words)
+    ok = [True] + [False] * len(s)
+    for i in range(1, len(s) + 1):
+        for j in range(i):
+            if ok[j] and s[j:i] in words:
+                ok[i] = True
+                break
+    return ok[-1]` },
+  { expect: 'meeting-rooms', lang: 'py', variant: 'blind', code: `def go(times):
+    times.sort(key=lambda t: t[0])
+    for i in range(1, len(times)):
+        if times[i][0] < times[i - 1][1]:
+            return False
+    return True` },
+  { expect: 'quick', lang: 'java', variant: 'blind', code: `void go(int[] a, int lo, int hi) {
+    if (lo >= hi) return;
+    int p = a[hi], i = lo;
+    for (int j = lo; j < hi; j++) {
+        if (a[j] < p) { int t = a[i]; a[i] = a[j]; a[j] = t; i++; }
+    }
+    int t = a[i]; a[i] = a[hi]; a[hi] = t;
+    go(a, lo, i - 1);
+    go(a, i + 1, hi);
+}` },
+  { expect: 'house-robber', lang: 'js', variant: 'blind', code: `function go(a) {
+  const memo = new Map();
+  const f = (i) => {
+    if (i >= a.length) return 0;
+    if (memo.has(i)) return memo.get(i);
+    const best = Math.max(f(i + 1), a[i] + f(i + 2));
+    memo.set(i, best);
+    return best;
+  };
+  return f(0);
+}` },
+  { expect: 'insert-interval', lang: 'py', variant: 'blind', code: `def go(iv, new):
+    res = []
+    for i, (s, e) in enumerate(iv):
+        if e < new[0]:
+            res.append([s, e])
+        elif s > new[1]:
+            res.append(new)
+            return res + iv[i:]
+        else:
+            new = [min(s, new[0]), max(e, new[1])]
+    res.append(new)
+    return res` },
+  { expect: 'merge-two-lists', lang: 'cpp', variant: 'blind', code: `ListNode* go(ListNode* a, ListNode* b) {
+    ListNode head(0);
+    ListNode* p = &head;
+    while (a && b) {
+        if (a->val < b->val) { p->next = a; a = a->next; }
+        else { p->next = b; b = b->next; }
+        p = p->next;
+    }
+    p->next = a ? a : b;
+    return head.next;
+}` },
+  { expect: 'valid-anagram', lang: 'java', variant: 'blind', code: `boolean go(String s, String t) {
+    Map<Character, Integer> m = new HashMap<>();
+    for (char c : s.toCharArray()) m.merge(c, 1, Integer::sum);
+    for (char c : t.toCharArray()) m.merge(c, -1, Integer::sum);
+    for (int v : m.values()) if (v != 0) return false;
+    return true;
+}` },
+  { expect: 'reorder-list', lang: 'py', variant: 'blind', code: `def go(head):
+    if not head:
+        return
+    slow = fast = head
+    while fast.next and fast.next.next:
+        slow = slow.next
+        fast = fast.next.next
+    cur, back = slow.next, None
+    slow.next = None
+    while cur:
+        cur.next, back, cur = back, cur, cur.next
+    a, b = head, back
+    while b:
+        a.next, a, b.next, b = b, a.next, a.next, b.next` },
+  { expect: 'validate-bst', lang: 'js', variant: 'blind', code: `function go(root) {
+  let last = -Infinity;
+  const walk = (n) => {
+    if (!n) return true;
+    if (!walk(n.left)) return false;
+    if (n.val <= last) return false;
+    last = n.val;
+    return walk(n.right);
+  };
+  return walk(root);
+}` },
 ];

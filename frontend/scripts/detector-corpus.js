@@ -405,6 +405,71 @@ def solve(n, edges):
     t.right = l;
     return t;
 }` },
+  { expect: 'house-robber', lang: 'cpp', variant: 'blind', code: `int go(vector<int>& a) {
+    int take = 0, skip = 0;
+    for (int x : a) {
+        int t = skip + x;
+        skip = max(skip, take);
+        take = t;
+    }
+    return max(take, skip);
+}` },
+  { expect: 'insert-interval', lang: 'java', variant: 'blind', code: `int[][] go(int[][] iv, int[] add) {
+    List<int[]> out = new ArrayList<>();
+    int i = 0, n = iv.length;
+    while (i < n && iv[i][1] < add[0]) out.add(iv[i++]);
+    while (i < n && iv[i][0] <= add[1]) {
+        add[0] = Math.min(add[0], iv[i][0]);
+        add[1] = Math.max(add[1], iv[i][1]);
+        i++;
+    }
+    out.add(add);
+    while (i < n) out.add(iv[i++]);
+    return out.toArray(new int[0][]);
+}` },
+  { expect: 'merge-two-lists', lang: 'py', variant: 'blind', code: `def go(a, b):
+    if not a or not b:
+        return a or b
+    if a.val > b.val:
+        a, b = b, a
+    a.next = go(a.next, b)
+    return a` },
+  { expect: 'valid-anagram', lang: 'js', variant: 'blind', code: `const go = (s, t) => {
+  if (s.length !== t.length) return false;
+  const count = {};
+  for (const ch of s) count[ch] = (count[ch] || 0) + 1;
+  for (const ch of t) {
+    if (!count[ch]) return false;
+    count[ch]--;
+  }
+  return true;
+};` },
+  { expect: 'reorder-list', lang: 'js', variant: 'blind', code: `function go(head) {
+  const nodes = [];
+  for (let n = head; n; n = n.next) nodes.push(n);
+  let i = 0, j = nodes.length - 1;
+  while (i < j) {
+    nodes[i].next = nodes[j];
+    i++;
+    if (i === j) break;
+    nodes[j].next = nodes[i];
+    j--;
+  }
+  if (nodes.length) nodes[i].next = null;
+}` },
+  { expect: 'validate-bst', lang: 'cpp', variant: 'blind', code: `bool go(TreeNode* root) {
+    stack<TreeNode*> st;
+    TreeNode* prev = nullptr;
+    TreeNode* cur = root;
+    while (cur || !st.empty()) {
+        while (cur) { st.push(cur); cur = cur->left; }
+        cur = st.top(); st.pop();
+        if (prev && prev->val >= cur->val) return false;
+        prev = cur;
+        cur = cur->right;
+    }
+    return true;
+}` },
   { expect: 'level-order', lang: 'java', variant: 'named', code: `List<List<Integer>> levelOrder(TreeNode root) {
     List<List<Integer>> res = new ArrayList<>();
     if (root == null) return res;

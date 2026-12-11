@@ -230,6 +230,20 @@ const kadaneStep = (ctx) => maxOfSum(ctx.body).some(({ a, c }) => a === c);
 const robberStep = (ctx) =>
   maxOfSum(ctx.body).some(({ a, b, c }) => a !== c && a !== b && !/^\d+$/.test(c) && !c.includes(`[${b}]`) && !/\.(left|right)/.test(a + b + c));
 
+// House Robber kept as two running totals: `skip = max(skip, take)` while the new
+// `take` is the old `skip` plus this house (often through a temp, which the
+// inlined body writes in place), or as one tuple: `take, skip = skip + x, max(take, skip)`.
+const takeSkipStep = (ctx) => {
+  if (/(\w+)\s*,\s*(\w+)\s*=\s*\2\s*\+\s*[\w[\]]+\s*,\s*max\(\s*(?:\1\s*,\s*\2|\2\s*,\s*\1)\s*\)/.test(ctx.body)) return true;
+  for (const [, lhs, x, y] of ctx.body.matchAll(/(?<![.\w])(\w+)\s*=\s*max\(\s*(\w+)\s*,\s*(\w+)\s*\)/g)) {
+    if ((lhs !== x && lhs !== y) || x === y) continue;
+    const other = lhs === x ? y : x;
+    const addsHouse = new RegExp(`(?<![.\\w])${other}\\s*=\\s*(?:${lhs}\\s*\\+\\s*[\\w[\\]]+|[\\w[\\]]+\\s*\\+\\s*${lhs})\\s*;?\\s*$`, 'm');
+    if (addsHouse.test(ctx.body)) return true;
+  }
+  return false;
+};
+
 // A[i][j] style cell reference with i-1 / j-1 offsets.
 const IDX = '\\s*(\\w+)\\s*';
 const cell = (row, col) => `\\w+\\[${row}\\]\\[${col}\\]`;
@@ -495,6 +509,13 @@ export const ALGORITHMS = [
     signals: [
       [8, /\w+\(\s*\w+\.left\s*,\s*\w+\s*,\s*\w+\.val\s*\)|\w+\(\s*\w+\.right\s*,\s*\w+\.val\s*,\s*\w+\s*\)/],
       [3, /\bINF\b|-\s*INF\b|Long\.MIN_VALUE|MIN_VALUE/],
+      // In-order check: fail if a node is not above the previous one, then remember it.
+      // `if prev and prev.val >= cur.val: return false` ... `prev = cur`.
+      [8, (ctx) => [...ctx.body.matchAll(/(\w+)\.val\s*(>=|<=)\s*(\w+)\.val[^\n]*(?:\n[^\n]*)?\breturn\s+false\b/g)]
+        .some(([, x, op, y]) => {
+          const [prev, cur] = op === '>=' ? [x, y] : [y, x];
+          return prev !== cur && new RegExp(`(?<![.\\w])${prev}\\s*=\\s*${cur}\\b(?!\\.)`).test(ctx.body);
+        })],
     ],
   },
   {
@@ -559,7 +580,7 @@ export const ALGORITHMS = [
     explanation:
       'This looks like **House Robber** - a DP choosing the max sum of non-adjacent elements. Time complexity: O(n).',
     names: /^rob$|^robhouse|houserobber/,
-    signals: [[8, robberStep], [2, /\b(houses?|rob)\b/i]],
+    signals: [[8, robberStep], [8, takeSkipStep], [2, /\b(houses?|rob)\b/i]],
     // Tree DFS like Diameter (best = max(best, l + r)) has the same shape, but this is the array problem.
     anti: [[8, kadaneStep], [6, /\.left\b[\s\S]*\.right\b/]],
   },
@@ -722,6 +743,15 @@ export const ALGORITHMS = [
     names: /isanagram|validanagram/,
     signals: [
       [9, /sorted\s*\(\s*\w+\s*\)\s*==\s*sorted\s*\(|Counter\(\s*\w+\s*\)\s*==\s*Counter\(/],
+      // Count up over one string and down over the other, in the same map.
+      // (Longest Substring also counts up and down, but over one string.)
+      [8, (ctx) => {
+        const strings = new Set([...ctx.body.matchAll(/\bfor\b[^\n]*?(?:\b(?:in|of)\s+|:\s*)(\w+)/g)].map((m) => m[1]));
+        if (strings.size < 2) return false;
+        const up = /(\w+)\[\s*(\w+)\s*\]\s*(?:\+\+|\+=\s*1|=\s*\(?\s*\1\[\s*\2\s*\]\s*(?:or\s*0\s*\)?)?\s*\+\s*1)|(\w+)\[\s*(\w+)\s*\]\s*=\s*\3\.get\(\s*\4\s*,\s*0\s*\)\s*\+\s*1/.exec(ctx.body);
+        const map = up && (up[1] || up[3]);
+        return Boolean(map) && new RegExp(`\\b${map}\\[[^\\]]+\\]\\s*(?:--|-=\\s*1)|--\\s*${map}\\[`).test(ctx.body);
+      }],
       [6, /\[\s*26\s*\]|-\s*'a'/],
     ],
   },
@@ -780,7 +810,14 @@ export const ALGORITHMS = [
     explanation:
       'This appears to be **Insert Interval** - it inserts a new interval into a sorted list and merges overlaps. Time complexity: O(n).',
     names: /insertinterval/,
-    signals: [[9, /\bnew_?interval\b/i]],
+    signals: [
+      [9, /\bnew_?interval\b/i],
+      // The new interval absorbs an overlapping one by taking the smaller start:
+      // `add[0] = min(add[0], iv[i][0])` or `start = min(start, iv[i][0])`.
+      [8, /(\w+)\[0\]\s*=\s*min\(\s*(?:\1\[0\]\s*,\s*\w+\[[^\]]+\]\[0\]|\w+\[[^\]]+\]\[0\]\s*,\s*\1\[0\])\s*\)|(?<![.\w])(\w+)\s*=\s*min\(\s*(?:\2\s*,\s*\w+\[[^\]]+\]\[0\]|\w+\[[^\]]+\]\[0\]\s*,\s*\2)\s*\)/],
+      // Intervals that end before the new one starts are copied first: `iv[i][1] < add[0]`.
+      [4, /\w+\[[^\]]+\]\[1\]\s*<\s*\w+\[0\]/],
+    ],
   },
   {
     key: 'meeting-rooms',
@@ -818,8 +855,10 @@ export const ALGORITHMS = [
     names: /mergetwolists|mergetwosortedlists|mergelists/,
     signals: [
       [8, /\.next\s*=\s*\w+\s*or\s*\w+|\.next\s*=\s*\(?\s*\w+\s*!=\s*None\s*\)?\s*\?/],
-      [4, /(\w+)\.val\s*<=?\s*(\w+)\.val/],
+      [4, /(\w+)\.val\s*[<>]=?\s*(\w+)\.val/],
       [2, /\b(dummy|tail)\b/],
+      // Recursive merge: a node's next becomes the merge of its own next with the other list.
+      [8, /(\w+)\.next\s*=\s*\w+\(\s*(?:\1\.next\s*,\s*\w+|\w+\s*,\s*\1\.next)\s*\)/],
     ],
     anti: [[6, /heapq|PriorityQueue/]],
   },
@@ -849,7 +888,12 @@ export const ALGORITHMS = [
     explanation:
       'This appears to be **Reorder List** - it splits, reverses the second half, then interleaves the halves. Time complexity: O(n).',
     names: /reorderlist/,
-    signals: [[6, (ctx) => /\.next\.next\b/.test(ctx.body) && /\bprev\b|\bsecond\b/.test(ctx.body) && /\.next\s*=\s*None/.test(ctx.body)]],
+    signals: [
+      [6, (ctx) => /\.next\.next\b/.test(ctx.body) && /\bprev\b|\bsecond\b/.test(ctx.body) && /\.next\s*=\s*None/.test(ctx.body)],
+      // Nodes kept in an array and linked from both ends: a[i].next = a[j] and a[j].next = a[i].
+      [8, (ctx) => [...ctx.body.matchAll(/(\w+)\[\s*(\w+)\s*\]\.next\s*=\s*\1\[\s*(\w+)\s*\]/g)]
+        .some(([, arr, i, j]) => i !== j && new RegExp(`\\b${arr}\\[\\s*${j}\\s*\\]\\.next\\s*=\\s*${arr}\\[\\s*${i}\\s*\\]`).test(ctx.body))],
+    ],
   },
   {
     key: 'merge-k-lists',
