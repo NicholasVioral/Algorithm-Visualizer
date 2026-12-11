@@ -227,8 +227,21 @@ const childDepths = (body) => {
 const kadaneStep = (ctx) => maxOfSum(ctx.body).some(({ a, c }) => a === c);
 // House Robber: max(skip, prev + value), where value is not the loop index's
 // element added to the index (that is Jump Game) and not a constant (LIS).
-const robberStep = (ctx) =>
-  maxOfSum(ctx.body).some(({ a, b, c }) => a !== c && a !== b && !/^\d+$/.test(c) && !c.includes(`[${b}]`) && !/\.(left|right)/.test(a + b + c));
+// Not robber steps: a 2-D table (`dp[i][w]`, knapsack), an inner-loop offset
+// (`best[len - cut]`, rod cutting), or a sum with the loop index itself
+// (`max(reach, i + n)`, jump game).
+const indexLoopVars = (body) => new Set([
+  ...[...body.matchAll(/\bfor\s+(\w+)(?:\s*,\s*\w+)?\s+in\s+(?:range|enumerate)\(/g)].map((m) => m[1]),
+  ...[...body.matchAll(/\bfor\s*\(\s*(?:\w+\s+)?(\w+)\s*=/g)].map((m) => m[1]),
+]);
+const robberStep = (ctx) => {
+  const loopVars = indexLoopVars(ctx.body);
+  return maxOfSum(ctx.body).some(({ a, b, c }) => a !== c && a !== b && !/^\d+$/.test(c) && !c.includes(`[${b}]`)
+    && !/\.(left|right)/.test(a + b + c)
+    && !/\]\s*\[/.test(a + b + c)
+    && !/\[[^\]]*-\s*[A-Za-z_]/.test(b + c)
+    && !loopVars.has(b) && !loopVars.has(c));
+};
 
 // House Robber kept as two running totals: `skip = max(skip, take)` while the new
 // `take` is the old `skip` plus this house (often through a temp, which the
@@ -250,6 +263,9 @@ const cell = (row, col) => `\\w+\\[${row}\\]\\[${col}\\]`;
 
 // Iterating over a node's neighbours: `for v in g[u]`, `for (const v of g[u])`, `: g.get(u)`.
 const ADJ = /\b(in|of)\s+\w+\[\s*\w+\s*\]|:\s*\w+\.get\(\s*\w+\s*\)|\.neighbors\b|\badj\b/;
+
+// Any heap or priority queue.
+const DIJKSTRA_HEAP = /heapq|PriorityQueue|priority_queue|min_?heap/i;
 
 // Recurse on both halves of a range split at m: f(.., lo, m) ... f(.., m + 1, hi).
 const SPLIT_RECURSION = /(\w+)\([^)\n]*\b(\w+)\s*\)[\s\S]{0,60}\b\1\([^)\n]*\b\2\s*\+\s*1\s*,/;
@@ -404,9 +420,14 @@ export const ALGORITHMS = [
       "This appears to be **Dijkstra's Algorithm** - it finds shortest paths from a source in a weighted graph using a priority queue of tentative distances. Time complexity: O((V + E) log V).",
     names: /dijkstra|shortestpath/,
     signals: [
-      [6, /heapq|PriorityQueue|priority_queue|min_?heap/i],
-      [5, /\bINF\b/],
-      [4, /\w+\s*\+\s*\w+(\[\s*\d\s*\])?\s*<\s*\w+\[/],
+      // A heap alone is not Dijkstra (k-th largest, running median, meeting rooms, Prim),
+      // and neither is relaxing `d + w < dist[v]` alone (Bellman-Ford, grid DP).
+      // Dijkstra is the two together.
+      [4, DIJKSTRA_HEAP],
+      [2, /\bINF\b/],
+      // Relax with a check (`d + w < dist[v]`), or the lazy form that pushes the summed
+      // distance and skips nodes already settled (`heappush(h, (t + w, v))`).
+      [5, (ctx) => DIJKSTRA_HEAP.test(ctx.body) && /[\w\]]\s*\+\s*\w+(\[[^\]\n]*\])?\s*<\s*\w+\[|(?:heappush|\.push|\.add|\.offer|\.emplace)\([^\n]*[\w\]]\s*\+\s*\w/.test(ctx.body)],
     ],
     anti: [[8, /\.next\b/]],
   },
@@ -499,6 +520,9 @@ export const ALGORITHMS = [
       [8, /(?:==\s*(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))|(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))\s*==)[\s\S]{0,60}?\.(?:append|push|add|push_back|emplace_back)\(\s*(?:\[\s*\]|\{\s*\}|new\s+\w+|vector|list\(\s*\)|\))/],
       [4, /\w+\(\s*\w+\.left\s*,\s*\w+\s*\+\s*1\b/],
     ],
+    // A level-order traversal walks a tree. Without any child links, a size loop
+    // (`for i in range(len(x))`) or a `len(path) == len(nums)` check is just array code.
+    anti: [[10, (ctx) => !/\.(?:left|right|children)\b/.test(ctx.body)]],
   },
   {
     key: 'validate-bst',
@@ -636,6 +660,8 @@ export const ALGORITHMS = [
     names: /jumpgame|canjump/,
     signals: [
       [8, /max\(\s*(\w+)\s*,\s*(\w+)\s*\+\s*\w+\[\s*\2\s*\]\s*\)/],
+      // The same with enumerate: `for i, n in enumerate(nums): reach = max(reach, i + n)`.
+      [8, /\bfor\s+(\w+)\s*,\s*(\w+)\s+in\s+enumerate\([\s\S]*max\(\s*\w+\s*,\s*(?:\1\s*\+\s*\2|\2\s*\+\s*\1)\s*\)/],
       [6, /(\w+)\s*\+\s*\w+\[\s*\1\s*\]\s*>=/],
       [3, /\b(reach|goal|farthest|furthest)\b/i],
     ],
