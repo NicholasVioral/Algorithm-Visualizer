@@ -394,6 +394,10 @@ export const ALGORITHMS = [
         const m = /^\s*(?:let\s+|const\s+|var\s+)?(\w+)\s*=(?!=)(.*)$/.exec(line);
         return m && new RegExp(`\\b${m[1]}\\b`).test(m[2]) && /\.left\b/.test(m[2]) && /\.right\b/.test(m[2]);
       })],
+      // Recursive DFS that files nodes by depth: when the depth equals the number
+      // of levels so far, start a new empty level (`if d == len(res): res.append([])`).
+      [8, /(?:==\s*(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))|(?:len\(\s*\w+\s*\)|\w+\.(?:length|size\(\)))\s*==)[\s\S]{0,60}?\.(?:append|push|add|push_back|emplace_back)\(\s*(?:\[\s*\]|\{\s*\}|new\s+\w+|vector|list\(\s*\)|\))/],
+      [4, /\w+\(\s*\w+(?:\.|->)left\s*,\s*\w+\s*\+\s*1\b/],
     ],
   },
   {

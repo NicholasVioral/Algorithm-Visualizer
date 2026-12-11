@@ -406,6 +406,29 @@ def solve(root):
   }
   return rows;
 }` },
+  { expect: 'level-order', lang: 'py', variant: 'blind', code: `def go(node, d=0, acc=None):
+    if acc is None:
+        acc = []
+    if not node:
+        return acc
+    if d == len(acc):
+        acc.append([])
+    acc[d].append(node.val)
+    go(node.left, d + 1, acc)
+    go(node.right, d + 1, acc)
+    return acc` },
+  { expect: 'level-order', lang: 'js', variant: 'named', code: `function levelOrder(root) {
+  const levels = [];
+  const visit = (node, depth) => {
+    if (!node) return;
+    if (levels.length === depth) levels.push([]);
+    levels[depth].push(node.val);
+    visit(node.left, depth + 1);
+    visit(node.right, depth + 1);
+  };
+  visit(root, 0);
+  return levels;
+}` },
   { expect: 'validate-bst', lang: 'js', variant: 'named', code: `function isValidBST(root, lo = -Infinity, hi = Infinity) {
   if (!root) return true;
   if (root.val <= lo || root.val >= hi) return false;

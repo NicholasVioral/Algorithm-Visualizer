@@ -205,17 +205,24 @@ void fill(char[][] g, int i, int j) {
 def go(xs):
     heapq.heapify(xs)
     return [heapq.heappop(xs) for _ in range(len(xs))]` },
-  { expect: 'level-order', lang: 'py', variant: 'blind', code: `def go(node, d=0, acc=None):
-    if acc is None:
-        acc = []
-    if not node:
-        return acc
-    if d == len(acc):
-        acc.append([])
-    acc[d].append(node.val)
-    go(node.left, d + 1, acc)
-    go(node.right, d + 1, acc)
-    return acc` },
+  { expect: 'level-order', lang: 'cpp', variant: 'blind', code: `vector<vector<int>> go(TreeNode* root) {
+    vector<vector<int>> out;
+    if (!root) return out;
+    queue<TreeNode*> q;
+    q.push(root);
+    while (!q.empty()) {
+        int k = q.size();
+        vector<int> row;
+        while (k--) {
+            TreeNode* t = q.front(); q.pop();
+            row.push_back(t->val);
+            if (t->left) q.push(t->left);
+            if (t->right) q.push(t->right);
+        }
+        out.push_back(row);
+    }
+    return out;
+}` },
   { expect: 'group-anagrams', lang: 'java', variant: 'blind', code: `List<List<String>> go(String[] words) {
     Map<String, List<String>> m = new HashMap<>();
     for (String w : words) {
