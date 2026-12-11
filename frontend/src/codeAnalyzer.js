@@ -1,18 +1,20 @@
 // Weighted, data-driven algorithm detection.
 //
-// The code is first split into three views (see `prepare`):
+// The code is first split into four views (see `prepare`):
 //   names    - the functions and classes the code declares, lower-cased with
 //              separators removed ("merge_sort", "mergeSort" -> "mergesort")
 //   comments - comment and docstring text, also squashed to lower case
 //   body     - the code with comments removed and syntax normalized across
 //              languages (&& -> and, t->left -> t.left, null/nil/nullptr -> None, Math.max -> max ...)
+//   inlined  - the body with variables assigned once written in place
+//              (`r = go(t.right); t.left = r` -> `t.left = go(t.right)`)
 //
 // Each algorithm then scores:
 //   NAME_WEIGHT     if `names` matches a declared function/class name
 //   COMMENT_WEIGHT  if `names` matches only inside a comment (weak, since
 //                   comments often mention other algorithms)
-//   + every structural `signal` that matches the body
-//   - every `anti` signal that matches the body
+//   + every structural `signal` that matches the body or the inlined body
+//   - every `anti` signal that matches either
 // A signal is [weight, RegExp] (tested on the body) or [weight, (ctx) => bool].
 // The highest score wins, if it reaches MIN_SCORE.
 //
@@ -112,6 +114,69 @@ function declaredNames(body) {
 
 const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// Splits "f(a, b), g(c)" on its top-level commas.
+function splitTopLevel(expr) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if ('([{'.includes(ch)) depth += 1;
+    else if (')]}'.includes(ch)) depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      parts.push(expr.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(expr.slice(start).trim());
+  return parts;
+}
+
+// Same declaration prefixes the method pattern above accepts, kept short:
+// let/const/var/auto, primitive types, and capitalized types (TreeNode, List<int>).
+const ASSIGN_LINE =
+  /^\s*(?:(?:let|const|var|final|auto|int|long|double|float|bool|boolean|char|string|[A-Z]\w*(?:<[^=\n]*>)?)\s*\*?\s+)?(\w+(?:\s*,\s*\w+)*)\s*=(?!=)\s*(.+?)\s*;?\s*$/;
+
+// Real code often saves a value before using it (`r = go(t.right); t.left = r`)
+// where the textbook form writes it in place (`t.left = go(t.right)`). This
+// returns the body with every variable that is assigned exactly once replaced
+// by its value, so rules written for the in-place form match both.
+function inlineSingleAssignments(body) {
+  const assignedOnce = (name) => {
+    const n = `(?<![.\\w])${name}`;
+    const writes = (body.match(new RegExp(`${n}\\s*[-+*/%]?=(?!=)`, 'g')) || []).length
+      + (body.match(new RegExp(`${n}\\s*,[\\w\\s,]*=(?!=)|,\\s*${name}\\s*=(?!=)`, 'g')) || []).length;
+    const steps = new RegExp(`${n}\\s*(\\+\\+|--)|(\\+\\+|--)\\s*${name}\\b|\\bfor\\b[^\\n]*\\b${name}\\b\\s+(in|of)\\b`).test(body);
+    return writes === 1 && !steps;
+  };
+  const values = new Map();
+  const substitute = (text) => {
+    let out = text;
+    for (const [name, value] of values) {
+      out = out.replace(new RegExp(`(?<![.\\w])${name}\\b(?!\\s*(?:[-+*/%]?=(?!=)|\\())`, 'g'), value);
+    }
+    return out;
+  };
+  return body.split('\n').map((line) => {
+    const m = ASSIGN_LINE.exec(line);
+    if (!m) return substitute(line);
+    const names = m[1].split(/\s*,\s*/);
+    const exprs = names.length === 1 ? [m[2]] : splitTopLevel(m[2]);
+    const value = substitute(m[2]);
+    names.forEach((name, i) => {
+      const expr = names.length === 1 ? value : substitute(exprs[i] ?? '');
+      const usable = expr && exprs.length === names.length && expr.length <= 100
+        && !/[{]\s*$|=>|\bfunction\b|\blambda\b/.test(expr)
+        && !new RegExp(`\\b${name}\\b`).test(expr)
+        && assignedOnce(name);
+      if (usable) values.set(name, expr);
+    });
+    // Keep the assignment itself, with earlier values substituted on its right side.
+    const at = line.lastIndexOf(m[2]);
+    return line.slice(0, at) + value + line.slice(at + m[2].length);
+  }).join('\n');
+}
+
 export function prepare(code) {
   const isPy = looksLikePython(code);
   const { body: raw, comments } = splitComments(code, isPy);
@@ -127,6 +192,7 @@ export function prepare(code) {
   return {
     isPy,
     body,
+    inlined: inlineSingleAssignments(body),
     names: declared.map(squash),
     comments: squash(comments),
     calls,
@@ -386,13 +452,8 @@ export const ALGORITHMS = [
     names: /maxdepth|treeheight|^height$|^depth$/,
     signals: [
       [8, /1\s*\+\s*max\s*\([^\n]*\.left[^\n]*\.right|max\s*\([^\n]*\.left[^\n]*\.right[^\n]*\)\s*\+\s*1/],
-      // Same thing with each side's depth saved first: a = f(t.left); b = f(t.right); return max(a, b) + 1
-      [8, (ctx) => {
-        const [l, r] = childDepths(ctx.body);
-        if (!l) return false;
-        const pair = `(?:${l}\\s*,\\s*${r}|${r}\\s*,\\s*${l})`;
-        return new RegExp(`max\\(\\s*${pair}\\s*\\)\\s*\\+\\s*1|1\\s*\\+\\s*max\\(\\s*${pair}\\s*\\)`).test(ctx.body);
-      }],
+      // (Depths saved in variables first, `a = f(t.left) ... max(a, b) + 1`, match this
+      // through the inlined body.)
     ],
     // Diameter and Balanced Tree save both child depths too, then add or compare them.
     anti: [[6, (ctx) => {
@@ -414,7 +475,10 @@ export const ALGORITHMS = [
       // `level = [c for n in level for c in (n.left, n.right) if c]`.
       [8, (ctx) => ctx.body.split('\n').some((line) => {
         const m = /^\s*(?:let\s+|const\s+|var\s+)?(\w+)\s*=(?!=)(.*)$/.exec(line);
-        return m && new RegExp(`\\b${m[1]}\\b`).test(m[2]) && /\.left\b/.test(m[2]) && /\.right\b/.test(m[2]);
+        // The new level must loop over the old one (`for n in level`, `layer.flatMap(`),
+        // not just mention it: diameter's `best = max(best, f(n.left) + f(n.right))` does not.
+        const loopsOverSelf = m && new RegExp(`\\bfor\\s+\\w+\\s+in\\s+${m[1]}\\b|\\b${m[1]}\\s*\\.\\s*(?:flatMap|map|reduce|forEach|stream)\\s*\\(`).test(m[2]);
+        return loopsOverSelf && /\.left\b/.test(m[2]) && /\.right\b/.test(m[2]);
       })],
       // Recursive DFS that files nodes by depth: when the depth equals the number
       // of levels so far, start a new empty level (`if d == len(res): res.append([])`).
@@ -834,7 +898,10 @@ function scoreAlgorithm(algo, ctx) {
     hits += 1;
   }
 
-  const passes = (test) => (typeof test === 'function' ? test(ctx) : test.test(ctx.body));
+  // Every rule is checked on the code as written and with saved values written in place.
+  const check = (test, c) => (typeof test === 'function' ? test(c) : test.test(c.body));
+  const inlinedCtx = ctx.inlined !== ctx.body ? { ...ctx, body: ctx.inlined } : null;
+  const passes = (test) => check(test, ctx) || (inlinedCtx !== null && check(test, inlinedCtx));
   for (const [weight, test] of algo.signals) {
     if (passes(test)) {
       score += weight;

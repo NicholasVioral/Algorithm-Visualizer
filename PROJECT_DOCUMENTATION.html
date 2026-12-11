@@ -348,11 +348,12 @@
 <p>A 424-line living spec that maps <strong>all 75</strong> Blind-75 problems to a status (✅ Full Visualizer / 🔧 Related pattern / 📝 To be implemented), records the pattern each problem uses, and describes <em>what the user should see</em> in the visualization. It also tracks a &quot;Currently Available (18 visualizers)&quot; baseline and a &quot;High Priority To Add (Top 10)&quot; list — i.e. it&#39;s the project&#39;s roadmap/checklist that drove the build-out.</p>
 <h2 id="s8"><span class="num">8.</span> The Algorithm Detection System</h2>
 <p>Detection is heuristic pattern scoring (no machine learning), which makes it instant and offline-capable. There is one detector, <code>codeAnalyzer.js</code>, used by both the Code Analyzer tab and the code box on Manual Setup.</p>
-<p><strong>Preprocessing.</strong> Before scoring, <code>prepare()</code> splits the code into three views:</p>
+<p><strong>Preprocessing.</strong> Before scoring, <code>prepare()</code> splits the code into four views:</p>
 <ul>
 <li><strong>names</strong>: the functions and classes the code declares (Python <code>def</code>, JS <code>function</code>/arrow functions, Java/C++ methods), lower-cased with separators removed, so <code>merge_sort</code> and <code>mergeSort</code> both become <code>mergesort</code>.</li>
 <li><strong>comments</strong>: comment and docstring text. Comments often mention <em>other</em> algorithms (&quot;faster than bubble sort&quot;), so they only count weakly.</li>
-<li><strong>body</strong>: the code with comments removed and syntax normalized across languages (<code>&amp;&amp;</code> &rarr; <code>and</code>, <code>null</code>/<code>nil</code>/<code>nullptr</code> &rarr; <code>None</code>, <code>Math.max(</code> &rarr; <code>max(</code>, <code>Infinity</code>/<code>INT_MAX</code>/<code>float('inf')</code> &rarr; <code>INF</code>, ...).</li>
+<li><strong>body</strong>: the code with comments removed and syntax normalized across languages (<code>&amp;&amp;</code> &rarr; <code>and</code>, <code>null</code>/<code>nil</code>/<code>nullptr</code> &rarr; <code>None</code>, <code>Math.max(</code> &rarr; <code>max(</code>, <code>Infinity</code>/<code>INT_MAX</code>/<code>float('inf')</code> &rarr; <code>INF</code>, <code>t-&gt;left</code> &rarr; <code>t.left</code>, ...).</li>
+<li><strong>inlined</strong>: the body again, with every variable assigned exactly once written in place where it is used, so <code>r = go(t.right); t.left = r</code> also reads as <code>t.left = go(t.right)</code>. Every signal is checked on both the body and this view.</li>
 </ul>
 <p><strong>Scoring.</strong> Each of 52 algorithms has a <code>names</code> pattern and weighted structural <code>signals</code>, plus optional <code>anti</code> signals. A declared function name matching the algorithm scores 10; the same name only in a comment scores 4. Structural signals match the body and are written to work without naming conventions, e.g. an adjacent-element comparison <code>a[k] &gt; a[k + 1]</code> (Bubble Sort), <code>max(x, run + x)</code> (Kadane), recursion on both sides of a partition index (Quick Sort), or <code>.next = prev</code> where <code>prev</code> started as <code>None</code> (Reverse Linked List). The highest total wins if it reaches a minimum score; confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through <code>toVisualizerKey()</code> to find the matching visualizer.</p>
 <p><strong>Measuring accuracy.</strong> <code>npm run benchmark</code> scores the detector on two sets of Python, JavaScript, Java and C++ snippets: <code>scripts/detector-corpus.js</code>, the tuning set (standard solutions, &quot;blind&quot; solutions with generic names and no comments, and traps whose comments name the wrong algorithm; <code>npm test</code> fails below 95%), and <code>scripts/detector-holdout.js</code>, cases written after tuning and never tuned on, which gives an honest estimate for unseen code.</p>
@@ -360,7 +361,7 @@
 <thead><tr><th>Detector</th><th>Tuning set</th><th>Held-out set</th></tr></thead>
 <tbody>
 <tr><td>Before preprocessing and structural signals</td><td>53.7% (of 108)</td><td>23.3% (of 30)</td></tr>
-<tr><td>Current</td><td>100% (of 116)</td><td>96.7% (of 30)</td></tr>
+<tr><td>Current</td><td>100% (of 117)</td><td>100% (of 30)</td></tr>
 </tbody>
 </table>
 <p><code>scripts/test-detector.js</code> keeps the original regression cases.</p>

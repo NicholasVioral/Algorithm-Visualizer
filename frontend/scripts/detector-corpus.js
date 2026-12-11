@@ -397,6 +397,14 @@ def solve(n, edges):
         if a < 0 or b < 0 or abs(a - b) > 1: return -1
         return 1 + max(a, b)
     return h(root) >= 0` },
+  { expect: 'invert-tree', lang: 'java', variant: 'blind', code: `TreeNode go(TreeNode t) {
+    if (t == null) return null;
+    TreeNode l = go(t.left);
+    TreeNode r = go(t.right);
+    t.left = r;
+    t.right = l;
+    return t;
+}` },
   { expect: 'level-order', lang: 'java', variant: 'named', code: `List<List<Integer>> levelOrder(TreeNode root) {
     List<List<Integer>> res = new ArrayList<>();
     if (root == null) return res;

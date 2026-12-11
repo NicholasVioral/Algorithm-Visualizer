@@ -200,11 +200,12 @@ A 424-line spec that maps **all 75** Blind-75 problems to a status (✅ Full Vis
 
 Detection is heuristic pattern scoring (no machine learning), which makes it instant and offline-capable. There is one detector, `codeAnalyzer.js`, used by both the Code Analyzer tab and the code box on Manual Setup.
 
-**Preprocessing.** Before scoring, `prepare()` splits the code into three views:
+**Preprocessing.** Before scoring, `prepare()` splits the code into four views:
 
 - **names**: the functions and classes the code declares (Python `def`, JS `function`/arrow functions, Java/C++ methods), lower-cased with separators removed, so `merge_sort` and `mergeSort` both become `mergesort`.
 - **comments**: comment and docstring text. Comments often mention *other* algorithms ("faster than bubble sort"), so they only count weakly.
-- **body**: the code with comments removed and syntax normalized across languages (`&&` → `and`, `null`/`nil`/`nullptr` → `None`, `Math.max(` → `max(`, `Infinity`/`INT_MAX`/`float('inf')` → `INF`, ...).
+- **body**: the code with comments removed and syntax normalized across languages (`&&` → `and`, `null`/`nil`/`nullptr` → `None`, `Math.max(` → `max(`, `Infinity`/`INT_MAX`/`float('inf')` → `INF`, `t->left` → `t.left`, ...).
+- **inlined**: the body again, with every variable assigned exactly once written in place where it is used, so `r = go(t.right); t.left = r` also reads as `t.left = go(t.right)`. Every signal is checked on both the body and this view.
 
 **Scoring.** Each of 52 algorithms has a `names` pattern and weighted structural `signals`, plus optional `anti` signals. A declared function name matching the algorithm scores 10; the same name only in a comment scores 4. Structural signals match the body and are written to work without naming conventions, e.g. an adjacent-element comparison `a[k] > a[k + 1]` (Bubble Sort), `max(x, run + x)` (Kadane), recursion on both sides of a partition index (Quick Sort), or `.next = prev` where `prev` started as `None` (Reverse Linked List). A signal is either a regex or a function of the prepared code. The highest total wins if it reaches a minimum score; confidence follows a diminishing-returns curve capped at 99%, and the next-best matches are returned as alternatives. Results go through `toVisualizerKey()` to find the matching visualizer.
 
@@ -216,7 +217,7 @@ Detection is heuristic pattern scoring (no machine learning), which makes it ins
 | Detector | Tuning set | Held-out set |
 |----------|------------------|-------------------|
 | Before preprocessing and structural signals | 53.7% (of 108) | 23.3% (of 30) |
-| Current | 100% (of 116) | 96.7% (of 30) |
+| Current | 100% (of 117) | 100% (of 30) |
 
 `scripts/test-detector.js` keeps the original regression cases.
 

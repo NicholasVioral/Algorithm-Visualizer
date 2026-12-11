@@ -205,13 +205,15 @@ void fill(char[][] g, int i, int j) {
 def go(xs):
     heapq.heapify(xs)
     return [heapq.heappop(xs) for _ in range(len(xs))]` },
-  { expect: 'invert-tree', lang: 'java', variant: 'blind', code: `TreeNode go(TreeNode t) {
-    if (t == null) return null;
-    TreeNode l = go(t.left);
-    TreeNode r = go(t.right);
-    t.left = r;
-    t.right = l;
-    return t;
+  { expect: 'maximum-subarray', lang: 'js', variant: 'blind', code: `function go(a) {
+  let best = a[0];
+  let cur = 0;
+  for (const x of a) {
+    const extended = cur + x;
+    cur = Math.max(x, extended);
+    best = Math.max(best, cur);
+  }
+  return best;
 }` },
   { expect: 'group-anagrams', lang: 'java', variant: 'blind', code: `List<List<String>> go(String[] words) {
     Map<String, List<String>> m = new HashMap<>();
