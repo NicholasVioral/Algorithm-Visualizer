@@ -1,30 +1,197 @@
 import React, { useState, useEffect } from 'react';
 import './NewVisualizer.css';
 
+// Time per step at 1x playback speed.
+const BASE_STEP_MS = 1500;
+const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4];
+
+// Tallest a bar chart gets, in pixels, no matter how large the values are.
+const MAX_CHART_HEIGHT = 300;
+// Bars shorter than this show their number outside the bar instead of inside.
+const MIN_LABEL_INSIDE_HEIGHT = 40;
+// Every non-zero bar is at least this tall so it stays visible.
+const MIN_BAR_HEIGHT = 6;
+// Height of a zero-value bar (a flat sliver on the baseline).
+const ZERO_BAR_HEIGHT = 4;
+// Room kept on each side of the baseline for short bars and their labels.
+const MIN_ZONE_HEIGHT = 36;
+
+// Graph drawing area (SVG units). Height grows with the number of levels.
+const GRAPH_WIDTH = 800;
+const GRAPH_SIDE_MARGIN = 50;
+const GRAPH_TOP = 80;
+const GRAPH_LEVEL_HEIGHT = 130;
+const GRAPH_MAX_RADIUS = 35;
+const GRAPH_MIN_RADIUS = 16;
+// How far edge weight labels sit from their edge's midpoint.
+const EDGE_LABEL_OFFSET = 14;
+// Nodes at least this big show their Dijkstra distance inside the circle.
+const DISTANCE_INSIDE_MIN_RADIUS = 28;
+
+// Sort node IDs naturally: numbers by value, everything else alphabetically.
+const compareNodeIds = (a, b) => {
+  const na = Number(a), nb = Number(b);
+  if (a !== '' && b !== '' && Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return String(a).localeCompare(String(b));
+};
+
+// Lay a graph out in rows: the start node on top, then each BFS level below
+// it, spread evenly across the width. Nodes not reachable from the start go
+// in a final row. `graph` maps node id -> neighbors (ids or { node, weight }).
+function computeGraphLayout(graph, startNode) {
+  const neighborsOf = (node) =>
+    (graph[node] || [])
+      .map((n) => String(typeof n === 'object' ? n.node : n))
+      .sort(compareNodeIds);
+  const allNodes = Object.keys(graph).sort(compareNodeIds);
+  const start = startNode !== undefined && graph[String(startNode).trim()]
+    ? String(startNode).trim()
+    : allNodes[0];
+
+  const levels = [];
+  const seen = new Set();
+  if (start !== undefined) {
+    let frontier = [start];
+    seen.add(start);
+    while (frontier.length > 0) {
+      levels.push(frontier);
+      const next = [];
+      // Walking the current row in order keeps children under their parents,
+      // which cuts down on crossing edges.
+      for (const node of frontier) {
+        for (const neighbor of neighborsOf(node)) {
+          if (!seen.has(neighbor) && graph[neighbor] !== undefined) {
+            seen.add(neighbor);
+            next.push(neighbor);
+          }
+        }
+      }
+      frontier = next;
+    }
+  }
+  const unreachable = allNodes.filter((node) => !seen.has(node));
+  if (unreachable.length > 0) levels.push(unreachable);
+
+  // Shrink nodes when a row is crowded so neighbours don't overlap.
+  const usableWidth = GRAPH_WIDTH - 2 * GRAPH_SIDE_MARGIN;
+  const widestRow = Math.max(1, ...levels.map((row) => row.length));
+  const spacing = usableWidth / (widestRow + 1);
+  const radius = Math.max(GRAPH_MIN_RADIUS, Math.min(GRAPH_MAX_RADIUS, Math.floor(spacing / 2) - 4));
+
+  const positions = {};
+  levels.forEach((row, levelIndex) => {
+    const rowSpacing = usableWidth / (row.length + 1);
+    row.forEach((node, i) => {
+      positions[node] = {
+        x: GRAPH_SIDE_MARGIN + rowSpacing * (i + 1),
+        y: GRAPH_TOP + levelIndex * GRAPH_LEVEL_HEIGHT,
+      };
+    });
+  });
+
+  const height = GRAPH_TOP * 2 + Math.max(0, levels.length - 1) * GRAPH_LEVEL_HEIGHT;
+  return { nodes: levels.flat(), positions, radius, height };
+}
+
+// Scale bar heights so the whole chart fits in MAX_CHART_HEIGHT. When the
+// array has negatives, the space is split above and below a zero baseline.
+function computeBarScale(values) {
+  const nums = values.map(Number).filter(Number.isFinite);
+  const maxPositive = Math.max(0, ...nums);
+  const maxNegative = Math.max(0, ...nums.map((n) => -n));
+  const hasNegative = maxNegative > 0;
+  const range = maxPositive + maxNegative;
+  const scale = range > 0 ? MAX_CHART_HEIGHT / range : 0;
+
+  const heightFor = (value) => {
+    if (!Number.isFinite(value) || value === 0) return ZERO_BAR_HEIGHT;
+    return Math.max(MIN_BAR_HEIGHT, Math.round(Math.abs(value) * scale));
+  };
+
+  return {
+    hasNegative,
+    heightFor,
+    positiveZone: Math.max(MIN_ZONE_HEIGHT, Math.round(maxPositive * scale)),
+    negativeZone: Math.max(MIN_ZONE_HEIGHT, Math.round(maxNegative * scale)),
+  };
+}
+
 const NewVisualizer = ({ data, onBack }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [speed, setSpeed] = useState(1);
 
   // Use data from props
   const steps = data?.steps || [];
   const algorithmName = data?.algorithmName || 'Algorithm';
   // algorithm kept for future rendering switches
   const _algorithm = data?.algorithm || 'bubble'; void _algorithm;
+  const lastStep = steps.length - 1;
 
+  // Advance one step per tick while playing, and stop on the last step.
+  // Depending on `speed` means a speed change restarts the timer right away.
   useEffect(() => {
-    let interval;
-    if (isPlaying && currentStep < steps.length - 1) {
-      interval = setInterval(() => {
-        setCurrentStep(prev => prev + 1);
-      }, 1500);
-    } else if (currentStep >= steps.length - 1) {
+    if (!isPlaying) return undefined;
+    const timer = setTimeout(() => {
+      const next = Math.min(currentStep + 1, lastStep);
+      setCurrentStep(next);
+      if (next >= lastStep) setIsPlaying(false);
+    }, BASE_STEP_MS / speed);
+    return () => clearTimeout(timer);
+  }, [isPlaying, currentStep, lastStep, speed]);
+
+  const togglePlay = () => {
+    if (isPlaying) {
       setIsPlaying(false);
+      return;
     }
-    return () => clearInterval(interval);
-  }, [isPlaying, currentStep, steps.length]);
+    // Pressing play on the last step replays from the start.
+    if (currentStep >= lastStep) setCurrentStep(0);
+    setIsPlaying(lastStep > 0);
+  };
+
+  const goToStep = (step) => setCurrentStep(Math.max(0, Math.min(lastStep, step)));
+
+  // Keyboard shortcuts: ←/→ step, Space play/pause, Home/End first/last step.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target;
+      const tag = target?.tagName;
+      // Leave typing alone, and let a focused slider handle its own arrow/Home/End keys.
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      if (tag === 'INPUT' && target.type !== 'range') return;
+      if (tag === 'INPUT' && e.key !== ' ') return;
+
+      switch (e.key) {
+        case 'ArrowLeft': goToStep(currentStep - 1); break;
+        case 'ArrowRight': goToStep(currentStep + 1); break;
+        case 'Home': goToStep(0); break;
+        case 'End': goToStep(lastStep); break;
+        case ' ': togglePlay(); break;
+        default: return;
+      }
+      e.preventDefault();
+    };
+    // A focused button would also "click" on Space keyup; cancel that so
+    // Space always means play/pause.
+    const onKeyUp = (e) => {
+      if (e.key === ' ' && e.target?.tagName === 'BUTTON') e.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  });
 
   const currentState = steps[currentStep] || {};
+  const barScale = computeBarScale(currentState.array || []);
+  const graphLayout = currentState.graph
+    ? computeGraphLayout(currentState.graph, data?.inputData?.startNode)
+    : null;
 
   if (!data || steps.length === 0) {
     return (
@@ -178,7 +345,7 @@ const NewVisualizer = ({ data, onBack }) => {
           {/* Array Visualization (for sorting/searching algorithms) */}
           {currentState.array && (
             <>
-              <div className="array-display">
+              <div className={`array-display ${barScale.hasNegative ? 'has-negative' : ''}`}>
                 {currentState.array.map((value, index) => {
                   const isComparing = currentState.comparing && currentState.comparing.includes(index);
                   const isFirst = currentState.comparing && currentState.comparing[0] === index;
@@ -211,6 +378,30 @@ const NewVisualizer = ({ data, onBack }) => {
                     labelClass = currentState.swapped ? 'label-red' : 'label-yellow';
                   }
 
+                  const numeric = Number(value);
+                  const isNegative = numeric < 0;
+                  const barHeight = barScale.heightFor(numeric);
+                  // Short bars can't fit their number, so it goes just outside the bar.
+                  const labelInside = barHeight >= MIN_LABEL_INSIDE_HEIGHT;
+
+                  const bar = (
+                    <div
+                      className={`array-bar ${
+                        isMid ? 'bar-mid' :
+                        isLeft ? 'bar-left' :
+                        isRight ? 'bar-right' :
+                        isComparing ? (currentState.swapped ? 'bar-swapping' : 'bar-comparing') :
+                        'bar-normal'
+                      }${isNegative ? ' bar-negative' : ''}${barHeight < 12 ? ' bar-thin' : ''}`}
+                      style={{ height: `${barHeight}px` }}
+                    >
+                      {labelInside && <span className="bar-value">{value}</span>}
+                    </div>
+                  );
+                  const outsideLabel = !labelInside && (
+                    <span className="bar-value bar-value-outside">{value}</span>
+                  );
+
                   return (
                     <div key={index} className="bar-wrapper">
                       {/* Arrow and Label */}
@@ -224,19 +415,26 @@ const NewVisualizer = ({ data, onBack }) => {
                         </div>
                       )}
 
-                      {/* Bar */}
-                      <div
-                        className={`array-bar ${
-                          isMid ? 'bar-mid' :
-                          isLeft ? 'bar-left' :
-                          isRight ? 'bar-right' :
-                          isComparing ? (currentState.swapped ? 'bar-swapping' : 'bar-comparing') :
-                          'bar-normal'
-                        }`}
-                        style={{ height: `${value * 4}px` }}
-                      >
-                        <span className="bar-value">{value}</span>
-                      </div>
+                      {/* Bar: with negatives present, positive bars sit above a zero
+                          baseline and negative bars hang below it. */}
+                      {barScale.hasNegative ? (
+                        <div className="bar-column">
+                          <div className="bar-zone bar-zone-positive" style={{ height: `${barScale.positiveZone}px` }}>
+                            {!isNegative && outsideLabel}
+                            {!isNegative && bar}
+                          </div>
+                          <div className="bar-baseline" />
+                          <div className="bar-zone bar-zone-negative" style={{ height: `${barScale.negativeZone}px` }}>
+                            {isNegative && bar}
+                            {isNegative && outsideLabel}
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {outsideLabel}
+                          {bar}
+                        </>
+                      )}
 
                       {/* Index */}
                       <div className="bar-index">[{index}]</div>
@@ -261,48 +459,10 @@ const NewVisualizer = ({ data, onBack }) => {
           {/* Graph Visualization (for BFS/DFS/Dijkstra algorithms) */}
           {currentState.graph && (
             <div className="graph-display">
-              <svg className="graph-svg" viewBox="0 0 800 600">
-                {/* Calculate node positions in hierarchical tree layout */}
+              <svg className="graph-svg" viewBox={`0 0 ${GRAPH_WIDTH} ${graphLayout.height}`}>
+                {/* Nodes are laid out in BFS levels from the start node (see computeGraphLayout) */}
                 {(() => {
-                  const nodes = Object.keys(currentState.graph).map(n => parseInt(n)).sort((a, b) => a - b);
-                  const nodePositions = {};
-                  const levelHeight = 120;
-                  const startY = 80;
-
-                  // Organize nodes into levels (tree-like structure)
-                  // Level 0: node 0
-                  // Level 1: nodes 1, 2
-                  // Level 2: nodes 3, 4, 5, 6
-                  // etc.
-                  const levels = [];
-                  let currentLevel = 0;
-                  let nodesInCurrentLevel = 1;
-                  let nodeIndex = 0;
-
-                  while (nodeIndex < nodes.length) {
-                    const levelNodes = [];
-                    for (let i = 0; i < nodesInCurrentLevel && nodeIndex < nodes.length; i++) {
-                      levelNodes.push(nodes[nodeIndex]);
-                      nodeIndex++;
-                    }
-                    levels.push(levelNodes);
-                    currentLevel++;
-                    nodesInCurrentLevel *= 2; // Each level has twice as many nodes
-                  }
-
-                  // Position nodes in each level
-                  levels.forEach((levelNodes, levelIndex) => {
-                    const levelY = startY + (levelIndex * levelHeight);
-                    const levelWidth = 700;
-                    const nodeSpacing = levelWidth / (levelNodes.length + 1);
-
-                    levelNodes.forEach((node, nodeIdx) => {
-                      nodePositions[node] = {
-                        x: 50 + nodeSpacing * (nodeIdx + 1),
-                        y: levelY
-                      };
-                    });
-                  });
+                  const { nodes, positions: nodePositions, radius } = graphLayout;
 
                   // Draw edges first (so they appear behind nodes)
                   const edges = [];
@@ -311,7 +471,7 @@ const NewVisualizer = ({ data, onBack }) => {
                   nodes.forEach(node => {
                     const neighbors = currentState.graph[node] || [];
                     neighbors.forEach(neighbor => {
-                      const neighborNode = typeof neighbor === 'object' ? neighbor.node : neighbor;
+                      const neighborNode = String(typeof neighbor === 'object' ? neighbor.node : neighbor);
                       const edgeKey = [node, neighborNode].sort().join('-');
 
                       if (!drawnEdges.has(edgeKey) && nodePositions[neighborNode]) {
@@ -336,17 +496,25 @@ const NewVisualizer = ({ data, onBack }) => {
                               strokeWidth="4"
                             />
                             {/* Edge weight for Dijkstra */}
-                            {typeof neighbor === 'object' && neighbor.weight && (
-                              <text
-                                x={(nodePositions[node].x + nodePositions[neighborNode].x) / 2}
-                                y={(nodePositions[node].y + nodePositions[neighborNode].y) / 2}
-                                className="edge-weight"
-                                textAnchor="middle"
-                                dy="-5"
-                              >
-                                {neighbor.weight}
-                              </text>
-                            )}
+                            {typeof neighbor === 'object' && neighbor.weight !== undefined && (() => {
+                              // Nudge the label sideways off the edge's midpoint so it
+                              // doesn't sit on the line or on a node's distance label.
+                              const a = nodePositions[node], b = nodePositions[neighborNode];
+                              const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+                              let ox = -(b.y - a.y) / len, oy = (b.x - a.x) / len;
+                              if (oy > 0 || (oy === 0 && ox < 0)) { ox = -ox; oy = -oy; }
+                              return (
+                                <text
+                                  x={(a.x + b.x) / 2 + ox * EDGE_LABEL_OFFSET}
+                                  y={(a.y + b.y) / 2 + oy * EDGE_LABEL_OFFSET}
+                                  className="edge-weight"
+                                  textAnchor="middle"
+                                  dominantBaseline="middle"
+                                >
+                                  {neighbor.weight}
+                                </text>
+                              );
+                            })()}
                           </g>
                         );
                       }
@@ -369,32 +537,39 @@ const NewVisualizer = ({ data, onBack }) => {
                                         (inQueue || inStack) ? 'node-queued' :
                                         'node-unvisited';
 
+                        // Dijkstra distance: inside the node under its id when there's
+                        // room (so it never collides with edges), else below the node.
+                        const hasDistance = currentState.distances && currentState.distances[node] !== undefined;
+                        const distanceInside = hasDistance && radius >= DISTANCE_INSIDE_MIN_RADIUS;
+                        const distanceText = hasDistance &&
+                          `d: ${currentState.distances[node] === Infinity ? '∞' : currentState.distances[node]}`;
+
                         return (
                           <g key={node}>
                             <circle
                               cx={pos.x}
                               cy={pos.y}
-                              r="35"
+                              r={radius}
                               className={`svg-graph-node ${nodeClass}`}
                             />
                             <text
                               x={pos.x}
-                              y={pos.y}
+                              y={distanceInside ? pos.y - radius * 0.22 : pos.y}
                               className="node-text"
                               textAnchor="middle"
                               dy="0.35em"
                             >
                               {node}
                             </text>
-                            {/* Distance label for Dijkstra */}
-                            {currentState.distances && currentState.distances[node] !== undefined && (
+                            {hasDistance && (
                               <text
                                 x={pos.x}
-                                y={pos.y + 55}
-                                className="distance-label"
+                                y={distanceInside ? pos.y + radius * 0.5 : pos.y + radius + 20}
+                                className={`distance-label ${distanceInside ? 'distance-inside' : ''}`}
                                 textAnchor="middle"
+                                dominantBaseline={distanceInside ? 'middle' : undefined}
                               >
-                                d: {currentState.distances[node] === Infinity ? '∞' : currentState.distances[node]}
+                                {distanceText}
                               </text>
                             )}
                           </g>
@@ -1227,6 +1402,21 @@ const NewVisualizer = ({ data, onBack }) => {
 
       {/* Controls */}
       <div className="viz-controls">
+        <div className="step-scrubber">
+          <input
+            type="range"
+            className="step-slider"
+            min={0}
+            max={lastStep}
+            value={currentStep}
+            onChange={(e) => goToStep(Number(e.target.value))}
+            aria-label="Jump to step"
+          />
+          <span className="step-scrubber-label">
+            step {currentStep + 1} / {steps.length}
+          </span>
+        </div>
+
         <button
           className="control-btn"
           onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
@@ -1237,10 +1427,23 @@ const NewVisualizer = ({ data, onBack }) => {
 
         <button
           className="control-btn control-btn-play"
-          onClick={() => setIsPlaying(!isPlaying)}
+          onClick={togglePlay}
         >
           {isPlaying ? '⏸ Pause' : '▶ Play'}
         </button>
+
+        <div className="speed-options" role="group" aria-label="Playback speed">
+          {SPEED_OPTIONS.map((option) => (
+            <button
+              key={option}
+              className={`speed-btn ${speed === option ? 'speed-btn-active' : ''}`}
+              onClick={() => setSpeed(option)}
+              aria-pressed={speed === option}
+            >
+              {option}x
+            </button>
+          ))}
+        </div>
 
         <button
           className="control-btn"
@@ -1256,6 +1459,10 @@ const NewVisualizer = ({ data, onBack }) => {
         >
           ↺ Reset
         </button>
+
+        <p className="shortcut-hint">
+          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Space</kbd> play/pause · <kbd>Home</kbd> <kbd>End</kbd> first/last
+        </p>
       </div>
     </div>
   );

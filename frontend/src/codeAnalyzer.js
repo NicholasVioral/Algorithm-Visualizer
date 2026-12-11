@@ -1,20 +1,170 @@
 // Weighted, data-driven algorithm detection.
 //
-// Each algorithm defines a list of weighted signals: [weight, RegExp]. The code
-// is scored against every algorithm and the highest score wins. This replaces the
-// old first-match-wins approach, which mis-classified overlapping names (e.g.
-// "merge intervals" matched Merge Sort) and returned keys the visualizer didn't
-// recognize.
+// The code is first split into three views (see `prepare`):
+//   names    - the functions and classes the code declares, lower-cased with
+//              separators removed ("merge_sort", "mergeSort" -> "mergesort")
+//   comments - comment and docstring text, also squashed to lower case
+//   body     - the code with comments removed and syntax normalized across
+//              languages (&& -> and, null/nil/nullptr -> None, Math.max -> max ...)
 //
-// Signal weight conventions:
-//   10  explicit name mention ("bubble sort", "twoSum", "kadane")
-//   6-7 strong structural signature
-//   4-5 supporting structural pattern
-//   2-3 keyword / weak hint
-// `anti` signals subtract from the score to break ties between look-alikes.
+// Each algorithm then scores:
+//   NAME_WEIGHT     if `names` matches a declared function/class name
+//   COMMENT_WEIGHT  if `names` matches only inside a comment (weak, since
+//                   comments often mention other algorithms)
+//   + every structural `signal` that matches the body
+//   - every `anti` signal that matches the body
+// A signal is [weight, RegExp] (tested on the body) or [weight, (ctx) => bool].
+// The highest score wins, if it reaches MIN_SCORE.
+//
+// Structural signals are written to work without naming conventions and in
+// Python, JavaScript, Java and C++. Check accuracy with `npm run benchmark`.
 //
 // Every `key` matches an <option value> in the frontend AlgorithmVisualizer so the
 // "Visualize This Algorithm" button always lands on a real visualizer.
+
+const NAME_WEIGHT = 10;
+const COMMENT_WEIGHT = 4;
+const MIN_SCORE = 5;
+
+// ---------- Preprocessing ----------
+
+// Split source into code and comment text. Strings are kept in the code, since
+// literals like '1' or '(' are useful signals.
+function splitComments(code, isPy) {
+  let body = '';
+  let comments = '';
+  let i = 0;
+  const n = code.length;
+  while (i < n) {
+    const c = code[i];
+    const two = code.slice(i, i + 2);
+    const three = code.slice(i, i + 3);
+    if (isPy && (three === '"""' || three === "'''")) {
+      // Python triple-quoted strings are almost always docstrings.
+      const end = code.indexOf(three, i + 3);
+      const stop = end === -1 ? n : end + 3;
+      comments += ` ${code.slice(i + 3, end === -1 ? n : end)} `;
+      body += '\n'.repeat((code.slice(i, stop).match(/\n/g) || []).length);
+      i = stop;
+    } else if ((isPy && c === '#') || (!isPy && two === '//') || (!isPy && c === '#' && /^#\s*(include|define|pragma)/.test(code.slice(i)) === false && (i === 0 || code[i - 1] === '\n'))) {
+      const end = code.indexOf('\n', i);
+      const stop = end === -1 ? n : end;
+      comments += ` ${code.slice(i, stop)} `;
+      i = stop;
+    } else if (!isPy && two === '/*') {
+      const end = code.indexOf('*/', i + 2);
+      const stop = end === -1 ? n : end + 2;
+      comments += ` ${code.slice(i + 2, end === -1 ? n : end)} `;
+      body += '\n'.repeat((code.slice(i, stop).match(/\n/g) || []).length);
+      i = stop;
+    } else if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1;
+      while (j < n && code[j] !== c && !(code[j] === '\n' && c !== '`')) j += code[j] === '\\' ? 2 : 1;
+      body += code.slice(i, j + 1);
+      i = j + 1;
+    } else {
+      body += c;
+      i += 1;
+    }
+  }
+  return { body, comments };
+}
+
+function looksLikePython(code) {
+  const colonLines = (code.match(/:[^\S\n]*$/gm) || []).length;
+  const braceLines = (code.match(/[{;][^\S\n]*$/gm) || []).length;
+  return /^\s*def\s+\w+\s*\(/m.test(code) || colonLines > braceLines;
+}
+
+function normalize(body) {
+  return body
+    .replace(/^\s*#\s*(include|define|pragma).*$/gm, '')
+    .replace(/&&/g, ' and ')
+    .replace(/\|\|/g, ' or ')
+    .replace(/===/g, '==')
+    .replace(/!==/g, '!=')
+    .replace(/\b(null|nullptr|nil|NULL|undefined)\b/g, 'None')
+    .replace(/\bTrue\b/g, 'true')
+    .replace(/\bFalse\b/g, 'false')
+    .replace(/\bstd::/g, '')
+    .replace(/\b(?:Math|math)\.(max|min|abs|floor|ceil)\s*\(/g, '$1(')
+    .replace(/\bInteger\.MAX_VALUE\b|\bINT_MAX\b|\bNumber\.MAX_SAFE_INTEGER\b|\bInfinity\b|float\(\s*['"]inf['"]\s*\)|math\.inf/g, 'INF');
+}
+
+const NOT_FUNCTION_NAMES = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'sizeof', 'elif']);
+
+function declaredNames(body) {
+  const found = [];
+  const patterns = [
+    /\bdef\s+(\w+)/g,
+    /\bclass\s+(\w+)/g,
+    /\bfunction\s*\*?\s*(\w+)/g,
+    /\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)/g,
+    // Java / C++ / C# method: return type, name, params, opening brace.
+    /^[^\S\n]*(?:[\w<>[\],:*&]+[^\S\n]+)+[*&]?(\w+)[^\S\n]*\([^)\n]*\)[^\S\n]*(?:const[^\S\n]*)?(?:throws[^{\n]*)?\{/gm,
+  ];
+  for (const re of patterns) {
+    for (const m of body.matchAll(re)) if (!NOT_FUNCTION_NAMES.has(m[1])) found.push(m[1]);
+  }
+  return [...new Set(found)];
+}
+
+const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function prepare(code) {
+  const isPy = looksLikePython(code);
+  const { body: raw, comments } = splitComments(code, isPy);
+  const body = normalize(raw);
+  const declared = declaredNames(body);
+  // How often each declared function is called (its declaration excluded).
+  const calls = {};
+  for (const name of declared) {
+    const uses = (body.match(new RegExp(`\\b${name}\\s*\\(`, 'g')) || []).length;
+    const declHasParen = new RegExp(`(def|function|\\w[\\w<>\\[\\]*&]*)\\s+${name}\\s*\\(`).test(body);
+    calls[name] = Math.max(0, uses - (declHasParen ? 1 : 0));
+  }
+  return {
+    isPy,
+    body,
+    names: declared.map(squash),
+    comments: squash(comments),
+    calls,
+    recursive: Object.values(calls).some((c) => c > 0),
+  };
+}
+
+// ---------- Reusable structural tests ----------
+
+// Every `max(A, B + C)` / `max(B + C, A)` call, with its three parts.
+function maxOfSum(body) {
+  const out = [];
+  const part = '([^,()]+?)';
+  for (const m of body.matchAll(new RegExp(`\\bmax\\s*\\(\\s*${part}\\s*,\\s*${part}\\s*\\+\\s*${part}\\s*\\)`, 'g'))) {
+    out.push({ a: m[1].trim(), b: m[2].trim(), c: m[3].trim() });
+  }
+  for (const m of body.matchAll(new RegExp(`\\bmax\\s*\\(\\s*${part}\\s*\\+\\s*${part}\\s*,\\s*${part}\\s*\\)`, 'g'))) {
+    out.push({ a: m[3].trim(), b: m[1].trim(), c: m[2].trim() });
+  }
+  return out;
+}
+// Kadane: best = max(x, run + x)
+const kadaneStep = (ctx) => maxOfSum(ctx.body).some(({ a, c }) => a === c);
+// House Robber: max(skip, prev + value), where value is not the loop index's
+// element added to the index (that is Jump Game) and not a constant (LIS).
+const robberStep = (ctx) =>
+  maxOfSum(ctx.body).some(({ a, b, c }) => a !== c && a !== b && !/^\d+$/.test(c) && !c.includes(`[${b}]`) && !/\.(left|right)/.test(a + b + c));
+
+// A[i][j] style cell reference with i-1 / j-1 offsets.
+const IDX = '\\s*(\\w+)\\s*';
+const cell = (row, col) => `\\w+\\[${row}\\]\\[${col}\\]`;
+
+// Iterating over a node's neighbours: `for v in g[u]`, `for (const v of g[u])`, `: g.get(u)`.
+const ADJ = /\b(in|of)\s+\w+\[\s*\w+\s*\]|:\s*\w+\.get\(\s*\w+\s*\)|\.neighbors\b|\badj\b/;
+
+// Recurse on both halves of a range split at m: f(.., lo, m) ... f(.., m + 1, hi).
+const SPLIT_RECURSION = /(\w+)\([^)\n]*\b(\w+)\s*\)[\s\S]{0,60}\b\1\([^)\n]*\b\2\s*\+\s*1\s*,/;
+
+// ---------- Algorithms ----------
 
 export const ALGORITHMS = [
   // ---------- Sorting ----------
@@ -23,25 +173,24 @@ export const ALGORITHMS = [
     name: 'Bubble Sort',
     explanation:
       'This appears to be **Bubble Sort** - it repeatedly compares adjacent elements and swaps them if they are in the wrong order, "bubbling" the largest value to the end each pass. Time complexity: O(n²).',
+    names: /bubblesort/,
     signals: [
-      [10, /\bbubble[\s_]*sort\b/i],
-      [6, /\w*\[\s*j\s*\]\s*[><]=?\s*\w*\[\s*j\s*\+\s*1\s*\]/],
-      [5, /\bswapped\b/i],
-      [4, /for[\s\S]{0,80}for[\s\S]{0,100}swap/i],
-      [3, /n\s*-\s*i\s*-\s*1/],
+      [7, /\w+\[\s*(\w+)\s*\]\s*[><]=?\s*\w+\[\s*\1\s*\+\s*1\s*\]/],
+      [4, /\bswap(ped)?\b|\bchanged\b|\bsorted\s*=\s*false/i],
+      [3, /\w+\s*-\s*\w+\s*-\s*1/],
     ],
-    anti: [[8, /\bpivot\b|\bpartition\b|\bmerge[\s_]*sort\b/i]],
+    anti: [[8, /\bpivot\b|\bpartition\b/i], [6, /\.next\b|\.left\b/]],
   },
   {
     key: 'insertion',
     name: 'Insertion Sort',
     explanation:
       'This looks like **Insertion Sort** - it builds a sorted portion one element at a time by shifting larger elements right and inserting each key into place. Time complexity: O(n²).',
+    names: /insertionsort/,
     signals: [
-      [10, /\binsertion[\s_]*sort\b/i],
-      [6, /\bkey\s*=\s*\w+\[\s*i\s*\]/],
-      [6, /while\s+j\s*>=?\s*0\s+and\s+\w+\[\s*j\s*\]\s*[><]/i],
-      [3, /\bshift/i],
+      [7, /while\s*\(?\s*(\w+)\s*>=?\s*0\s*and\s*\w+\[\s*\1\s*\]\s*>/],
+      [6, /\w+\[\s*(\w+)\s*\+\s*1\s*\]\s*=\s*\w+\[\s*\1\s*\]/],
+      [2, /\bkey\b/],
     ],
   },
   {
@@ -49,10 +198,10 @@ export const ALGORITHMS = [
     name: 'Selection Sort',
     explanation:
       'This appears to be **Selection Sort** - each pass finds the minimum of the unsorted region and swaps it into the next sorted position. Time complexity: O(n²).',
+    names: /selectionsort/,
     signals: [
-      [10, /\bselection[\s_]*sort\b/i],
-      [6, /min[_]?(idx|index|pos)\s*=/i],
-      [3, /\bminimum\b/i],
+      [5, /min_?(idx|index|pos|i)\b/i],
+      [7, /if\s*\(?\s*\w+\[\s*(\w+)\s*\]\s*<\s*\w+\[\s*(\w+)\s*\]\s*\)?\s*:?\s*\2\s*=\s*\1\b/],
     ],
   },
   {
@@ -60,38 +209,47 @@ export const ALGORITHMS = [
     name: 'Merge Sort',
     explanation:
       'This looks like **Merge Sort** - a divide-and-conquer sort that recursively splits the array in half and merges the sorted halves. Time complexity: O(n log n).',
+    names: /mergesort/,
     signals: [
-      [10, /\bmerge[\s_]*sort\b/i],
-      [7, /def\s+merge_sort|function\s+mergesort|mergeSort\s*\(/i],
-      [4, /\bmid\b\s*=[\s\S]{0,30}\/\/?\s*2/],
-      [4, /\[\s*:\s*mid\s*\]|\[\s*mid\s*:\s*\]|slice\(\s*0?,?\s*mid/i],
-      [3, /divide[\s-]*and[\s-]*conquer|divide.*conquer/i],
+      [5, (ctx) => ctx.recursive && /\[\s*:\s*\w+\s*\]|\[\s*\w+\s*:\s*\]|slice\(\s*0\s*,\s*\w+\s*\)|copyOfRange/.test(ctx.body)],
+      [5, /while\s*\(?\s*\w+\s*<\s*(len\(\s*\w+\s*\)|\w+\.(length|size\(\)))\s*and\s*\w+\s*<\s*(len\(|\w+\.(length|size))/],
+      [3, /\w+\s*=\s*(len\(\s*\w+\s*\)|\w+\.length)\s*(\/\/|\/|>>)\s*[12]\b|\(\s*\w+\.length\s*\/\s*2\s*\)/],
+      [2, (ctx) => ctx.recursive],
+      [6, SPLIT_RECURSION],
     ],
-    anti: [[8, /\binterval\b|overlap|\.next\b/i]],
+    anti: [[8, /\binterval|overlap|\.next\b|\[\s*0\s*\]\s*-\s*\w+\[\s*0\s*\]/i]],
   },
   {
     key: 'quick',
     name: 'Quick Sort',
     explanation:
       'This appears to be **Quick Sort** - a divide-and-conquer sort that partitions elements around a pivot, then recurses on each side. Time complexity: O(n log n) average.',
+    names: /quicksort/,
     signals: [
-      [10, /\bquick[\s_]*sort\b/i],
       [7, /\bpivot\b/i],
       [6, /\bpartition\b/i],
-      [3, /\b(low|lo)\b[\s\S]{0,40}\b(high|hi)\b/i],
+      [7, /for\s+(\w+)\s+in\s+\w+\s+if\s+\1\s*<\s*\w+|\.filter\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*\2\s*<\s*\w+/],
+      // Recurse on both sides of a partition index: f(lo, q - 1) ... f(q + 1, hi).
+      [6, /\w+\([^)\n]*\b(\w+)\s*-\s*1\s*\)[\s\S]{0,60}\w+\([^)\n]*\b\1\s*\+\s*1\b/],
+      // Lomuto-style pivot taken from the last element.
+      [3, /\b\w+\s*=\s*\w+\[\s*(hi|high|r|right|end)\s*\]/],
+      [2, (ctx) => ctx.recursive],
     ],
+    anti: [[6, SPLIT_RECURSION]],
   },
   {
     key: 'heap',
     name: 'Heap Sort',
     explanation:
       'This looks like **Heap Sort** - it builds a heap and repeatedly extracts the max/min to produce sorted output. Time complexity: O(n log n).',
+    names: /heapsort/,
     signals: [
-      [10, /\bheap[\s_]*sort\b/i],
-      [7, /\bheapify\b/i],
-      [4, /heappush|heappop|heapq/i],
-      [2, /\bheap\b/i],
+      [7, /\bheapify\b|\bsift_?down\b/i],
+      [6, /2\s*\*\s*\w+\s*\+\s*1/],
+      [2, /2\s*\*\s*\w+\s*\+\s*2/],
+      [3, /heappush|heappop|heapq/i],
     ],
+    anti: [[8, /\.next\b/], [6, /\bdist\b|\bINF\b|graph/i]],
   },
 
   // ---------- Search ----------
@@ -100,23 +258,25 @@ export const ALGORITHMS = [
     name: 'Binary Search',
     explanation:
       'This appears to be **Binary Search** - it repeatedly halves a sorted search space by comparing the target to the middle element. Time complexity: O(log n).',
+    names: /binarysearch|bsearch/,
     signals: [
-      [10, /\bbinary[\s_]*search\b/i],
-      [6, /\bmid\b\s*=\s*\(?\s*(lo|low|left|l)\b[\s\S]{0,15}\+[\s\S]{0,15}(hi|high|right|r)\b/i],
-      [6, /while\s+(lo|low|left|l)\b\s*<=\s*(hi|high|right|r)\b/i],
-      [3, /mid\s*[-+]\s*1/],
+      [6, /\w+\s*=\s*\(*\s*\w+\s*\+\s*\(?\s*\w+\s*(-\s*\w+\s*)?\)?\s*\)?\s*(\/\/?\s*2|>>>?\s*1)/],
+      [4, /while\s*\(?\s*\w+\s*<=\s*\w+\s*\)?/],
+      [5, /(\w+)\s*=\s*(\w+)\s*\+\s*1[\s\S]*\w+\s*=\s*\2\s*-\s*1|(\w+)\s*=\s*(\w+)\s*-\s*1[\s\S]*\w+\s*=\s*\4\s*\+\s*1/],
     ],
-    anti: [[8, /\bpivot\b|\bpartition\b/i]],
+    anti: [[8, /\bpivot\b|\bpartition\b/i], [6, SPLIT_RECURSION]],
   },
   {
     key: 'linear',
     name: 'Linear Search',
     explanation:
       'This looks like **Linear Search** - it scans each element in sequence until the target is found. Time complexity: O(n).',
+    names: /linearsearch|sequentialsearch/,
     signals: [
-      [10, /\blinear\s*search\b|\bsequential\s*search\b/i],
-      [4, /for[\s\S]{0,50}if\s+\w+\[[^\]]*\]\s*==\s*(target|key|x)\b[\s\S]{0,40}return/i],
+      [6, /if\s*\(?\s*\w+\[\s*(\w+)\s*\]\s*==\s*\w+\s*\)?\s*:?\s*return\s+\1\b/],
+      [2, /return\s+-\s*1/],
     ],
+    anti: [[6, /\w+\s*=\s*\(*\s*\w+\s*\+\s*\(?\s*\w+[^\n]*(\/\/?\s*2|>>)/]],
   },
 
   // ---------- Graph ----------
@@ -125,48 +285,51 @@ export const ALGORITHMS = [
     name: 'Breadth-First Search (BFS)',
     explanation:
       'This appears to be **Breadth-First Search (BFS)** - it explores a graph level by level using a FIFO queue. Time complexity: O(V + E).',
+    names: /^bfs|breadthfirst/,
     signals: [
-      [10, /\bbfs\b|breadth[\s-]*first/i],
-      [6, /(deque|queue)[\s\S]{0,80}(popleft|dequeue|\.shift\(\))/i],
-      [3, /\bqueue\b/i],
-      [2, /\blevel\b/i],
+      [6, /popleft|\.shift\(\)|\.poll\(\)|\.dequeue\(\)|\.front\(\)/],
+      [3, /\bqueue\b|\bdeque\b|\bQueue\b/],
+      [3, (ctx) => ADJ.test(ctx.body) && /\b(visited|seen)\b/.test(ctx.body)],
     ],
-    anti: [[6, /\bstack\b|\bdfs\b/i]],
+    anti: [[6, /\bstack\b/i], [6, /\.left\b|\.right\b/], [8, /in_?deg|indegree/i], [6, /PriorityQueue|heapq|\bINF\b/], [6, /\.neighbors\b/]],
   },
   {
     key: 'dfs',
     name: 'Depth-First Search (DFS)',
     explanation:
       'This looks like **Depth-First Search (DFS)** - it explores as far as possible along each branch before backtracking, using recursion or a stack. Time complexity: O(V + E).',
+    names: /^dfs|depthfirst/,
     signals: [
-      [10, /\bdfs\b|depth[\s-]*first/i],
-      [6, /def\s+dfs|function\s+dfs/i],
-      [5, /\bstack\b[\s\S]{0,80}\.pop\(\)/i],
-      [3, /\bvisited\b/i],
+      [6, (ctx) => ctx.recursive && ADJ.test(ctx.body) && /\b(visited|seen)\b/.test(ctx.body)],
+      [6, (ctx) => /(\w+)\s*=\s*\[\s*\w+\s*\][\s\S]*\b\1\.pop\(\)/.test(ctx.body) && ADJ.test(ctx.body)],
+      [3, /\bstack\b/i],
+      [2, /\b(visited|seen)\b/],
     ],
-    anti: [[6, /\bqueue\b|popleft/i]],
+    anti: [[6, /\bqueue\b|popleft|\.shift\(\)|\.poll\(\)/i], [6, /\.neighbors\b/], [6, /\.left\b|\.right\b/]],
   },
   {
     key: 'dijkstra',
     name: "Dijkstra's Algorithm",
     explanation:
       "This appears to be **Dijkstra's Algorithm** - it finds shortest paths from a source in a weighted graph using a priority queue of tentative distances. Time complexity: O((V + E) log V).",
+    names: /dijkstra|shortestpath/,
     signals: [
-      [10, /\bdijkstra\b/i],
-      [6, /heapq|priority\s*queue|priorityqueue|min[_]?heap/i],
-      [5, /\bdist(ance)?\b[\s\S]{0,40}(inf|infinity|float\(\s*['"]inf)/i],
-      [4, /shortest\s*path/i],
+      [6, /heapq|PriorityQueue|priority_queue|min_?heap/i],
+      [5, /\bINF\b/],
+      [4, /\w+\s*\+\s*\w+(\[\s*\d\s*\])?\s*<\s*\w+\[/],
     ],
+    anti: [[8, /\.next\b/]],
   },
   {
     key: 'number-of-islands',
     name: 'Number of Islands',
     explanation:
       'This looks like **Number of Islands** - it counts connected components of land cells in a grid using DFS/BFS flood fill. Time complexity: O(rows × cols).',
+    names: /numislands|numberofislands|countislands/,
     signals: [
-      [10, /number\s*of\s*islands|num[\s_]*islands/i],
-      [6, /grid\[[^\]]*\]\[[^\]]*\]\s*==\s*['"]1['"]/],
-      [4, /islands?\s*\+=?\s*1/i],
+      [6, new RegExp(`${cell(IDX, IDX)}\\s*[!=]=\\s*['"]?[01]['"]?`)],
+      [4, /\w+\(\s*\w+\s*\+\s*1\s*,\s*\w+\s*\)[\s\S]*\w+\(\s*\w+\s*,\s*\w+\s*-\s*1\s*\)/],
+      [2, /\b(count|islands?|n)\s*(\+=\s*1|\+\+)/],
     ],
   },
   {
@@ -174,10 +337,11 @@ export const ALGORITHMS = [
     name: 'Course Schedule (Topological Sort)',
     explanation:
       'This appears to be **Course Schedule** - it detects whether a dependency graph can be completed via topological sort / cycle detection. Time complexity: O(V + E).',
+    names: /courseschedule|canfinish|toposort|topologicalsort/,
     signals: [
-      [10, /course\s*schedule|can[_]?finish/i],
-      [6, /in[_]?degree|topolog/i],
-      [4, /prerequisit/i],
+      [9, /in_?deg|indegree|topolog/i],
+      [4, /prerequisit|\bcourses?\b/i],
+      [3, /\bvisiting\b|\bstate\[\s*\w+\s*\]\s*==\s*1/],
     ],
   },
   {
@@ -185,10 +349,11 @@ export const ALGORITHMS = [
     name: 'Clone Graph',
     explanation:
       'This looks like **Clone Graph** - it deep-copies a graph by mapping each node to its clone while traversing neighbors. Time complexity: O(V + E).',
+    names: /clonegraph|copygraph/,
     signals: [
-      [10, /clone\s*graph|cloneGraph/i],
-      [5, /neighbors?\b/i],
-      [3, /\bNode\s*\(/],
+      [5, /\.neighbors\b/],
+      [4, /\bnew\s+Node\s*\(|\bNode\s*\(\s*\w+\.val/],
+      [4, /\.neighbors\.(append|push|add)\(/],
     ],
   },
 
@@ -198,9 +363,9 @@ export const ALGORITHMS = [
     name: 'Invert Binary Tree',
     explanation:
       'This appears to be **Invert Binary Tree** - it mirrors a tree by swapping the left and right child of every node. Time complexity: O(n).',
+    names: /inverttree|invertbinarytree|mirrortree|mirror/,
     signals: [
-      [10, /invert.*tree|invertTree/i],
-      [6, /root\.left\s*,\s*root\.right\s*=\s*root\.right\s*,\s*root\.left/i],
+      [8, /(\w+)\.left\s*,\s*\1\.right\s*=|\.left\s*=\s*\w+\(\s*\w+\.right\s*\)|\.left\s*=\s*\w+\.right\b/],
     ],
   },
   {
@@ -208,9 +373,9 @@ export const ALGORITHMS = [
     name: 'Maximum Depth of Binary Tree',
     explanation:
       'This looks like **Maximum Depth of Binary Tree** - it returns the longest root-to-leaf path length via recursion. Time complexity: O(n).',
+    names: /maxdepth|treeheight|^height$|^depth$/,
     signals: [
-      [10, /max[_\s]*depth|maxDepth/i],
-      [5, /1\s*\+\s*max\s*\(/],
+      [8, /1\s*\+\s*max\s*\([^\n]*\.left[^\n]*\.right|max\s*\([^\n]*\.left[^\n]*\.right[^\n]*\)\s*\+\s*1/],
     ],
   },
   {
@@ -218,9 +383,17 @@ export const ALGORITHMS = [
     name: 'Binary Tree Level Order Traversal',
     explanation:
       'This appears to be **Level Order Traversal** - a BFS over a tree that groups nodes by depth using a queue. Time complexity: O(n).',
+    names: /levelorder/,
     signals: [
-      [10, /level[_\s]*order|levelOrder/i],
-      [5, /queue[\s\S]{0,120}\blevel\b/i],
+      [6, (ctx) => /\.left\b/.test(ctx.body) && /popleft|\.shift\(\)|\.poll\(\)|\.front\(\)|\bqueue\b/i.test(ctx.body)],
+      [5, /range\(\s*len\(\s*\w+\s*\)\s*\)|\w+\s*=\s*\w+\.(size\(\)|length)\s*;?\s*$[\s\S]{0,80}for/m],
+      // Queue-free BFS: the whole level is rebuilt from its own nodes' children,
+      // e.g. `layer = layer.flatMap(n => [n.left, n.right])` or
+      // `level = [c for n in level for c in (n.left, n.right) if c]`.
+      [8, (ctx) => ctx.body.split('\n').some((line) => {
+        const m = /^\s*(?:let\s+|const\s+|var\s+)?(\w+)\s*=(?!=)(.*)$/.exec(line);
+        return m && new RegExp(`\\b${m[1]}\\b`).test(m[2]) && /\.left\b/.test(m[2]) && /\.right\b/.test(m[2]);
+      })],
     ],
   },
   {
@@ -228,9 +401,10 @@ export const ALGORITHMS = [
     name: 'Validate Binary Search Tree',
     explanation:
       'This looks like **Validate BST** - it verifies BST ordering by carrying a valid (min, max) range down the recursion. Time complexity: O(n).',
+    names: /isvalidbst|validbst|validatebst|isbst/,
     signals: [
-      [10, /valid.*bst|isValidBST|validate.*bst/i],
-      [4, /\b(low|min)[_\s]*val\b[\s\S]{0,40}\b(high|max)[_\s]*val\b/i],
+      [8, /\w+\(\s*\w+\.left\s*,\s*\w+\s*,\s*\w+\.val\s*\)|\w+\(\s*\w+\.right\s*,\s*\w+\.val\s*,\s*\w+\s*\)/],
+      [3, /\bINF\b|-\s*INF\b|Long\.MIN_VALUE|MIN_VALUE/],
     ],
   },
   {
@@ -238,7 +412,11 @@ export const ALGORITHMS = [
     name: 'Same Tree',
     explanation:
       'This appears to be **Same Tree** - it checks whether two binary trees are structurally identical with equal values. Time complexity: O(n).',
-    signals: [[10, /same\s*tree|isSameTree/i]],
+    names: /issametree|sametree|identicaltrees?/,
+    signals: [
+      [9, /\w+\(\s*(\w+)\.left\s*,\s*(\w+)\.left\s*\)[\s\S]{0,40}\w+\(\s*\1\.right\s*,\s*\2\.right\s*\)/],
+      [3, /(\w+)\.val\s*!=\s*(\w+)\.val/],
+    ],
   },
 
   // ---------- Dynamic Programming ----------
@@ -247,20 +425,19 @@ export const ALGORITHMS = [
     name: 'Fibonacci (Recursion)',
     explanation:
       'This looks like **Fibonacci (Recursion)** - it computes F(n) = F(n-1) + F(n-2) with plain recursion. Time complexity: O(2ⁿ) without memoization.',
-    signals: [
-      [9, /\bfibonacci\b|\bfib\b/i],
-      [5, /return\s+fib\w*\(\s*n\s*-\s*1\s*\)\s*\+\s*fib/i],
-    ],
-    anti: [[7, /dp\s*\[|memo|@?lru_cache|tabulat/i]],
+    names: /^fib/,
+    signals: [[8, /(\w+)\(\s*\w+\s*-\s*1[^)]*\)\s*\+\s*\1\(\s*\w+\s*-\s*2/]],
+    anti: [[7, /dp\s*\[|memo|lru_cache|@cache\b|tabulat/i]],
   },
   {
     key: 'fibonacci-dp',
     name: 'Fibonacci (Dynamic Programming)',
     explanation:
       'This appears to be **Fibonacci (DP)** - it computes F(n) bottom-up (or memoized) to avoid recomputation. Time complexity: O(n).',
+    names: /^fib/,
     signals: [
-      [6, /\bfibonacci\b|\bfib\b/i],
-      [7, /dp\s*\[|memo|@?lru_cache|tabulat/i],
+      [7, /memo|lru_cache|@cache\b|tabulat/i],
+      [4, /(\w+)\[\s*(\w+)\s*\]\s*=\s*\1\[\s*\2\s*-\s*1\s*\]\s*\+\s*\1\[\s*\2\s*-\s*2\s*\]/],
     ],
   },
   {
@@ -268,10 +445,10 @@ export const ALGORITHMS = [
     name: 'Coin Change',
     explanation:
       'This looks like **Coin Change** - a DP that finds the fewest coins summing to a target amount. Time complexity: O(amount × coins).',
+    names: /coinchange|mincoins/,
     signals: [
-      [10, /coin\s*change|coinChange/i],
       [6, /\bcoins?\b[\s\S]{0,60}\bamount\b/i],
-      [4, /dp\s*\[\s*amount\s*\]|min\s*\(\s*dp/i],
+      [8, /min\(\s*(\w+)\[\s*\w+\s*\]\s*,\s*\1\[\s*\w+\s*-\s*\w+\s*\]\s*\+\s*1\s*\)/],
     ],
   },
   {
@@ -279,9 +456,11 @@ export const ALGORITHMS = [
     name: 'Climbing Stairs',
     explanation:
       'This appears to be **Climbing Stairs** - a DP where ways(i) = ways(i-1) + ways(i-2). Time complexity: O(n).',
+    names: /climbstairs|climbingstairs/,
     signals: [
-      [10, /climb.*stairs|climbStairs/i],
-      [4, /dp\s*\[\s*i\s*\]\s*=\s*dp\s*\[\s*i\s*-\s*1\s*\]\s*\+\s*dp\s*\[\s*i\s*-\s*2\s*\]/],
+      [4, /(\w+)\[\s*(\w+)\s*\]\s*=\s*\1\[\s*\2\s*-\s*1\s*\]\s*\+\s*\1\[\s*\2\s*-\s*2\s*\]/],
+      [4, /\b(\w+)\s*,\s*(\w+)\s*=\s*\2\s*,\s*\1\s*\+\s*\2\b|(\w+)\s*=\s*(\w+)\s*\+\s*(\w+)\s*;\s*\4\s*=\s*\5\s*;\s*\5\s*=\s*\3/],
+      [2, /\b(stairs?|steps?|ways)\b/i],
     ],
   },
   {
@@ -289,33 +468,42 @@ export const ALGORITHMS = [
     name: 'House Robber',
     explanation:
       'This looks like **House Robber** - a DP choosing the max sum of non-adjacent elements. Time complexity: O(n).',
-    signals: [
-      [10, /house\s*robber|\brob\b/i],
-      [4, /max\s*\([\s\S]{0,40}(rob|dp\s*\[\s*i\s*-\s*2\s*\])/i],
-    ],
+    names: /^rob$|^robhouse|houserobber/,
+    signals: [[8, robberStep], [2, /\b(houses?|rob)\b/i]],
+    anti: [[8, kadaneStep]],
   },
   {
     key: 'longest-common-subsequence',
     name: 'Longest Common Subsequence',
     explanation:
       'This appears to be **Longest Common Subsequence** - a 2-D DP over two strings. Time complexity: O(m × n).',
-    signals: [[10, /longest\s*common\s*subsequence|\blcs\b/i]],
+    names: /longestcommonsubsequence|^lcs$/,
+    signals: [
+      [8, new RegExp(`${cell(IDX + '-\\s*1\\s*', IDX + '-\\s*1\\s*')}\\s*\\+\\s*1`)],
+      [4, /max\(\s*\w+\[\s*\w+\s*-\s*1\s*\]\[\s*\w+\s*\]\s*,\s*\w+\[\s*\w+\s*\]\[\s*\w+\s*-\s*1\s*\]/],
+    ],
   },
   {
     key: 'longest-increasing-subsequence',
     name: 'Longest Increasing Subsequence',
     explanation:
       'This looks like **Longest Increasing Subsequence** - DP (or patience sorting) for the longest strictly increasing subsequence. Time complexity: O(n log n).',
-    signals: [[10, /longest\s*increasing\s*subsequence|\blis\b/i]],
+    names: /longestincreasingsubsequence|lengthoflis|^lis$/,
+    signals: [
+      [8, /max\(\s*(\w+)\[\s*(\w+)\s*\]\s*,\s*\1\[\s*(\w+)\s*\]\s*\+\s*1\s*\)/],
+      [7, /bisect|lower_bound|\btails\b|binarySearch\(/],
+    ],
   },
   {
     key: 'word-break',
     name: 'Word Break',
     explanation:
       'This appears to be **Word Break** - a DP testing whether a string can be segmented into dictionary words. Time complexity: O(n² × m).',
+    names: /wordbreak/,
     signals: [
-      [10, /word\s*break|wordBreak/i],
-      [4, /word[_]?dict|dictionary/i],
+      [4, /word_?dict|dictionary|\bwords\b|wordSet/i],
+      [3, /\[\s*false\s*\]\s*\*|fill\(\s*false\s*\)|new\s+boolean\[/],
+      [3, /\.slice\(|\.substring\(|\[[^\][\n]*:[^\][\n]*\]/],
     ],
   },
   {
@@ -323,14 +511,22 @@ export const ALGORITHMS = [
     name: 'Unique Paths',
     explanation:
       'This looks like **Unique Paths** - grid DP counting paths from top-left to bottom-right. Time complexity: O(m × n).',
-    signals: [[10, /unique\s*paths|uniquePaths/i]],
+    names: /uniquepaths|countpaths/,
+    signals: [
+      [8, /(\w+)\[\s*(\w+)\s*-\s*1\s*\]\[\s*(\w+)\s*\]\s*\+\s*\1\[\s*\2\s*\]\[\s*\3\s*-\s*1\s*\]/],
+    ],
   },
   {
     key: 'jump-game',
     name: 'Jump Game',
     explanation:
       'This appears to be **Jump Game** - a greedy check of whether the last index is reachable. Time complexity: O(n).',
-    signals: [[10, /jump\s*game|canJump/i]],
+    names: /jumpgame|canjump/,
+    signals: [
+      [8, /max\(\s*(\w+)\s*,\s*(\w+)\s*\+\s*\w+\[\s*\2\s*\]\s*\)/],
+      [6, /(\w+)\s*\+\s*\w+\[\s*\1\s*\]\s*>=/],
+      [3, /\b(reach|goal|farthest|furthest)\b/i],
+    ],
   },
 
   // ---------- Arrays & Strings ----------
@@ -339,21 +535,25 @@ export const ALGORITHMS = [
     name: 'Two Sum',
     explanation:
       'This looks like **Two Sum** - it finds two indices whose values sum to a target using a hash map of complements. Time complexity: O(n).',
+    names: /twosum/,
     signals: [
-      [10, /two\s*sum|twoSum/i],
-      [6, /target\s*-\s*\w+[\s\S]{0,60}(seen|hash|map|dict|complement)/i],
-      [4, /\bcomplement\b/i],
+      [5, /\btarget\s*-/],
+      [7, /(has|containsKey|count|find)\s*\(\s*\w+\s*-\s*\w+|\w+\s*-\s*\w+(\[\s*\w+\s*\])?\s+in\s+\w+/],
+      [4, /\b(complement|need|diff)\b/],
+      [3, /\.(set|put)\(\s*\w+\[\s*\w+\s*\]\s*,\s*\w+\s*\)|\w+\[\s*\w+(\[\s*\w+\s*\])?\s*\]\s*=\s*\w+\s*$/m],
     ],
+    anti: [[8, /\.left\b|\.next\b/], [4, /\bINF\b/]],
   },
   {
     key: '3sum',
     name: '3Sum',
     explanation:
       'This appears to be **3Sum** - it sorts the array and uses two pointers to find triplets summing to zero. Time complexity: O(n²).',
+    names: /threesum|3sum/,
     signals: [
-      [10, /\b3\s*sum\b|three\s*sum|threeSum/i],
+      [7, /\w+\[\s*\w+\s*\]\s*\+\s*\w+\[\s*\w+\s*\]\s*\+\s*\w+\[\s*\w+\s*\]/],
       [5, /\btriplet/i],
-      [4, /sort\s*\(\s*\)[\s\S]{0,140}(left|l|lo)\b[\s\S]{0,40}(right|r|hi)\b/i],
+      [3, /\w+\[\s*(\w+)\s*\]\s*==\s*\w+\[\s*\1\s*-\s*1\s*\]/],
     ],
   },
   {
@@ -361,72 +561,88 @@ export const ALGORITHMS = [
     name: 'Container With Most Water',
     explanation:
       'This looks like **Container With Most Water** - two pointers converge from the ends, tracking the max area. Time complexity: O(n).',
-    signals: [[10, /container.*water|maxArea/i]],
+    names: /maxarea|mostwater|containerwithmostwater/,
+    signals: [
+      [8, /min\(\s*\w+\[\s*\w+\s*\]\s*,\s*\w+\[\s*\w+\s*\]\s*\)\s*\*|\*\s*min\(\s*\w+\[\s*\w+\s*\]\s*,/],
+      [3, /\b(area|height)\b/i],
+    ],
   },
   {
     key: 'maximum-subarray',
     name: "Maximum Subarray (Kadane's)",
     explanation:
       "This appears to be **Maximum Subarray (Kadane's Algorithm)** - it tracks the best running sum to find the max contiguous subarray. Time complexity: O(n).",
-    signals: [
-      [10, /max(imum)?\s*subarray|kadane/i],
-      [6, /max[_]?(so[_]?far|current|ending|cur)\b/i],
-      [4, /max\s*\(\s*\w+\[\s*i\s*\]\s*,/],
-    ],
+    names: /maxsubarray|maximumsubarray|kadane/,
+    signals: [[8, kadaneStep], [5, /max_?(so_?far|ending|current)\b/i]],
   },
   {
     key: 'maximum-product-subarray',
     name: 'Maximum Product Subarray',
     explanation:
       'This looks like **Maximum Product Subarray** - it tracks running max and min products (to handle negatives). Time complexity: O(n).',
-    signals: [[10, /max(imum)?\s*product\s*subarray|maxProduct/i]],
+    names: /maxproduct|maximumproductsubarray/,
+    signals: [
+      [8, (ctx) => /\bmax\([^\n]*\*/.test(ctx.body) && /\bmin\([^\n]*\*/.test(ctx.body)],
+      [5, (ctx) => /\w+\s*\*\s*\w+/.test(ctx.body) && /\bmax\(\s*\w+\s*\)/.test(ctx.body) && /\bmin\(\s*\w+\s*\)/.test(ctx.body)],
+    ],
+    anti: [[6, /\.left\b|\.next\b/]],
   },
   {
     key: 'product-except-self',
     name: 'Product of Array Except Self',
     explanation:
       'This appears to be **Product of Array Except Self** - it builds prefix and suffix products without division. Time complexity: O(n).',
+    names: /productexceptself/,
     signals: [
-      [10, /product.*except.*self|productExceptSelf/i],
-      [4, /prefix[\s\S]{0,60}suffix|left[\s\S]{0,60}right/i],
+      [4, /\bprefix\b|\bsuffix\b/i],
+      [7, (ctx) => /\*=/.test(ctx.body) && /range\([^)]*-\s*1\s*,\s*-\s*1\s*,\s*-\s*1\s*\)|for\s*\([^;]*=\s*\w+(\.length)?\s*-\s*1\s*;[^;]*>=\s*0/.test(ctx.body)],
     ],
+    anti: [[8, /\.left\b|\.next\b/]],
   },
   {
     key: 'contains-duplicate',
     name: 'Contains Duplicate',
     explanation:
       'This looks like **Contains Duplicate** - it checks for repeats using a set. Time complexity: O(n).',
+    names: /containsduplicate|hasduplicate/,
     signals: [
-      [10, /contains?\s*duplicate|containsDuplicate/i],
-      [4, /len\s*\(\s*set\s*\(|new\s+Set\s*\(/],
+      [7, /len\s*\(\s*set\s*\(|new\s+Set\s*\([^)]*\)\.size|\.size\(\)\s*[!<]=?\s*\w+\.(length|size)/],
+      [7, /if\s*\(?\s*(\w+\s+in\s+\w+|\w+\.(has|contains)\(\s*\w+\s*\))\s*\)?\s*:?\s*return\s+true/],
     ],
+    anti: [[6, /\.next\b|\.left\b|\bneighbors\b/]],
   },
   {
     key: 'group-anagrams',
     name: 'Group Anagrams',
     explanation:
       'This appears to be **Group Anagrams** - it buckets words by a canonical (sorted or count) key. Time complexity: O(n × k log k).',
+    names: /groupanagrams/,
     signals: [
-      [10, /group\s*anagrams|groupAnagrams/i],
-      [4, /sorted\s*\(\s*\w+\s*\)|defaultdict/i],
+      [5, /sorted\s*\(\s*\w+\s*\)|\.split\(\s*['"]{2}\s*\)\.sort\(\)|Arrays\.sort\(\s*\w+\s*\)\s*;[\s\S]{0,60}new\s+String/],
+      [4, /defaultdict\(\s*list\s*\)|\.(push|append|add)\(\s*\w+\s*\)/],
     ],
+    anti: [[8, /sorted\s*\(\s*\w+\s*\)\s*==\s*sorted/]],
   },
   {
     key: 'valid-anagram',
     name: 'Valid Anagram',
     explanation:
       'This looks like **Valid Anagram** - it checks two strings have identical character counts. Time complexity: O(n).',
-    signals: [[10, /valid\s*anagram|isAnagram/i]],
+    names: /isanagram|validanagram/,
+    signals: [
+      [9, /sorted\s*\(\s*\w+\s*\)\s*==\s*sorted\s*\(|Counter\(\s*\w+\s*\)\s*==\s*Counter\(/],
+      [6, /\[\s*26\s*\]|-\s*'a'/],
+    ],
   },
   {
     key: 'valid-parentheses',
     name: 'Valid Parentheses',
     explanation:
       'This appears to be **Valid Parentheses** - it uses a stack to match opening and closing brackets. Time complexity: O(n).',
+    names: /validparenthes|isvalid$|isbalanced|balancedbrackets|validbrackets/,
     signals: [
-      [10, /valid\s*parenthes|valid\s*brackets?/i],
-      [6, /\bstack\b[\s\S]{0,80}(mapping|pairs|match|\}|\)|\])/i],
-      [3, /\bstack\b[\s\S]{0,60}(paren|bracket)/i],
+      [7, (ctx) => /['"][([{]['"]/.test(ctx.body) && /['"][)\]}]['"]/.test(ctx.body) && /\.pop\(\)/.test(ctx.body)],
+      [3, /\bstack\b|\bst\b/],
     ],
   },
   {
@@ -434,20 +650,24 @@ export const ALGORITHMS = [
     name: 'Valid Palindrome',
     explanation:
       'This looks like **Valid Palindrome** - two pointers move inward comparing characters. Time complexity: O(n).',
+    names: /ispalindrome|validpalindrome/,
     signals: [
-      [10, /valid\s*palindrome|isPalindrome/i],
-      [4, /is\s*alnum|isalnum|left[\s\S]{0,40}right[\s\S]{0,20}==/i],
+      [5, /isalnum|isLetterOrDigit|\[\^a-z0-9\]|\[\^a-zA-Z0-9\]/],
+      [5, /\[\s*::\s*-\s*1\s*\]\s*$|==\s*\w+\[\s*::\s*-\s*1\s*\]|\.reverse\(\)/m],
+      [4, /\w+\[\s*(\w+)\s*\]\s*!=\s*\w+\[\s*(\w+)\s*\][\s\S]{0,80}\1\s*(\+\+|\+=\s*1)/],
     ],
+    anti: [[6, /\.next\b|\.left\b/]],
   },
   {
     key: 'longest-substring',
     name: 'Longest Substring Without Repeating Characters',
     explanation:
       'This appears to be **Longest Substring Without Repeating Characters** - a sliding window tracks the current unique-character window. Time complexity: O(n).',
+    names: /lengthoflongestsubstring|longestsubstring/,
     signals: [
-      [10, /longest\s*substring/i],
-      [5, /sliding\s*window/i],
-      [4, /char[_\s]*set|\bwindow\b[\s\S]{0,40}(left|start)/i],
+      [6, /max\(\s*\w+\s*,\s*\w+\s*-\s*\w+\s*\+\s*1\s*\)/],
+      [4, /while\s*\(?\s*\w+\.(contains|has)\(|while\s+\w+\[\s*\w+\s*\]\s+in\s+\w+|\[\s*\w+\s*\]\s*>=\s*\w+/],
+      [3, /\b(window|start|last)\b/],
     ],
   },
   {
@@ -455,25 +675,32 @@ export const ALGORITHMS = [
     name: 'Merge Intervals',
     explanation:
       'This looks like **Merge Intervals** - it sorts by start then merges overlapping intervals. Time complexity: O(n log n).',
+    names: /mergeintervals/,
     signals: [
-      [10, /merge\s*intervals|mergeIntervals/i],
-      [6, /intervals?\s*\.\s*sort|sort[\s\S]{0,40}interval/i],
-      [4, /\boverlap|\[\s*1\s*\]\s*[<>]=?\s*\w+\[\s*0\s*\]/i],
+      [6, /sort\([^)\n]*\[\s*0\s*\]/],
+      [6, /\[\s*-\s*1\s*\]\[\s*1\s*\]|\[\s*\w+\.length\s*-\s*1\s*\]\[\s*1\s*\]|size\(\)\s*-\s*1\s*\)\[\s*1\s*\]|\.back\(\)\[\s*1\s*\]/],
+      [3, /\boverlap|\binterval/i],
     ],
+    anti: [[6, /\bnew_?interval\b/i]],
   },
   {
     key: 'insert-interval',
     name: 'Insert Interval',
     explanation:
       'This appears to be **Insert Interval** - it inserts a new interval into a sorted list and merges overlaps. Time complexity: O(n).',
-    signals: [[10, /insert\s*interval|insertInterval/i]],
+    names: /insertinterval/,
+    signals: [[9, /\bnew_?interval\b/i]],
   },
   {
     key: 'meeting-rooms',
     name: 'Meeting Rooms',
     explanation:
       'This looks like **Meeting Rooms** - it sorts intervals to check for (or count) overlapping meetings. Time complexity: O(n log n).',
-    signals: [[10, /meeting\s*rooms?\b/i]],
+    names: /meetingroom|canattend|minmeetingrooms/,
+    signals: [
+      [8, /\[\s*(\w+)\s*\]\[\s*0\s*\]\s*<\s*\w+\[\s*\1\s*-\s*1\s*\]\[\s*1\s*\][\s\S]{0,20}return\s+false/],
+      [4, /\b(meetings?|rooms?)\b/i],
+    ],
   },
 
   // ---------- Linked Lists ----------
@@ -482,49 +709,64 @@ export const ALGORITHMS = [
     name: 'Reverse Linked List',
     explanation:
       'This appears to be **Reverse Linked List** - it re-points each node to its predecessor with prev/curr/next pointers. Time complexity: O(n).',
+    names: /reverselist|reverselinkedlist/,
     signals: [
-      [10, /reverse.*(linked)?\s*list|reverseList/i],
-      [6, /\bprev\b[\s\S]{0,60}\bnext\b[\s\S]{0,60}\bcurr/i],
-      [3, /prev\s*=\s*(none|null)/i],
+      [8, (ctx) => {
+        const starts = [...ctx.body.matchAll(/\b(\w+)\s*=\s*None\b/g)].map((m) => m[1]);
+        return starts.some((v) => new RegExp(`\\.next\\s*(,[^=\\n]*)?=\\s*${v}\\b`).test(ctx.body));
+      }],
+      [3, /\bprev\b/],
     ],
+    anti: [[6, /\.next\.next\b/]],
   },
   {
     key: 'merge-two-lists',
     name: 'Merge Two Sorted Lists',
     explanation:
       'This looks like **Merge Two Sorted Lists** - it splices two sorted linked lists into one. Time complexity: O(n + m).',
-    signals: [[10, /merge\s*two\s*(sorted\s*)?lists|mergeTwoLists/i]],
+    names: /mergetwolists|mergetwosortedlists|mergelists/,
+    signals: [
+      [8, /\.next\s*=\s*\w+\s*or\s*\w+|\.next\s*=\s*\(?\s*\w+\s*!=\s*None\s*\)?\s*\?/],
+      [4, /(\w+)\.val\s*<=?\s*(\w+)\.val/],
+      [2, /\b(dummy|tail)\b/],
+    ],
+    anti: [[6, /heapq|PriorityQueue/]],
   },
   {
     key: 'detect-cycle',
     name: 'Linked List Cycle',
     explanation:
       "This appears to be **Linked List Cycle** - Floyd's fast/slow pointers detect a loop. Time complexity: O(n).",
+    names: /hascycle|detectcycle|linkedlistcycle/,
     signals: [
-      [10, /detect.*cycle|hasCycle|linked.*list.*cycle/i],
-      [6, /\bslow\b[\s\S]{0,40}\bfast\b|fast\s*=\s*fast\.next\.next/i],
+      [6, /=\s*\w+\.next\.next\b/],
+      [5, /if\s*\(?\s*\w+\s*(==|is)\s*\w+\s*\)?\s*:?\s*return\s+true/],
     ],
+    anti: [[6, /(\w+)\.next\s*=\s*\1\.next\.next/], [6, /\bsecond\b|\bprev\b/]],
   },
   {
     key: 'remove-nth',
     name: 'Remove Nth Node From End',
     explanation:
       'This looks like **Remove Nth Node From End** - two pointers spaced n apart find the node to unlink. Time complexity: O(n).',
-    signals: [[10, /remove.*nth|removeNth/i]],
+    names: /removenth/,
+    signals: [[8, /(\w+)\.next\s*=\s*\1\.next\.next/]],
   },
   {
     key: 'reorder-list',
     name: 'Reorder List',
     explanation:
       'This appears to be **Reorder List** - it splits, reverses the second half, then interleaves the halves. Time complexity: O(n).',
-    signals: [[10, /reorder\s*list|reorderList/i]],
+    names: /reorderlist/,
+    signals: [[6, (ctx) => /\.next\.next\b/.test(ctx.body) && /\bprev\b|\bsecond\b/.test(ctx.body) && /\.next\s*=\s*None/.test(ctx.body)]],
   },
   {
     key: 'merge-k-lists',
     name: 'Merge k Sorted Lists',
     explanation:
       'This looks like **Merge k Sorted Lists** - it merges k lists, typically with a min-heap. Time complexity: O(N log k).',
-    signals: [[10, /merge\s*k\s*(sorted\s*)?lists|mergeKLists/i]],
+    names: /mergeklists|mergeksorted/,
+    signals: [[9, (ctx) => /heapq|PriorityQueue|priority_queue/.test(ctx.body) && /\.next\b/.test(ctx.body)]],
   },
 
   // ---------- Recursion ----------
@@ -533,19 +775,50 @@ export const ALGORITHMS = [
     name: 'Factorial (Recursion)',
     explanation:
       'This appears to be **Factorial** - a classic recursion where n! = n × (n-1)!. Time complexity: O(n).',
-    signals: [
-      [9, /\bfactorial\b/i],
-      [5, /return\s+n\s*\*\s*\w+\(\s*n\s*-\s*1\s*\)/i],
-    ],
+    names: /factorial|^fact$/,
+    signals: [[8, /\b(\w+)\s*\*\s*\w+\(\s*\1\s*-\s*1\s*\)/]],
   },
   {
     key: 'tower-hanoi',
     name: 'Tower of Hanoi',
     explanation:
       'This looks like **Tower of Hanoi** - a recursive puzzle moving a stack of disks between pegs. Time complexity: O(2ⁿ).',
-    signals: [[10, /tower.*hanoi|\bhanoi\b/i]],
+    names: /hanoi/,
+    signals: [
+      [8, /(\w+)\(\s*(\w+)\s*-\s*1\s*,[^)]*,[^)]*\)[\s\S]*\b\1\(\s*\2\s*-\s*1\s*,[^)]*,/],
+      [3, /\b(disks?|pegs?|rods?)\b/i],
+    ],
   },
 ];
+
+// ---------- Scoring ----------
+
+function scoreAlgorithm(algo, ctx) {
+  let score = 0;
+  let definitive = false;
+  let hits = 0;
+
+  if (ctx.names.some((n) => algo.names.test(n))) {
+    score += NAME_WEIGHT;
+    definitive = true;
+    hits += 1;
+  } else if (algo.names.source.replace(/[$^]/g, '') && new RegExp(algo.names.source.replace(/[$^]/g, '')).test(ctx.comments)) {
+    score += COMMENT_WEIGHT;
+    hits += 1;
+  }
+
+  const passes = (test) => (typeof test === 'function' ? test(ctx) : test.test(ctx.body));
+  for (const [weight, test] of algo.signals) {
+    if (passes(test)) {
+      score += weight;
+      hits += 1;
+    }
+  }
+  for (const [weight, test] of algo.anti || []) {
+    if (passes(test)) score -= weight;
+  }
+  return { score, definitive, hits };
+}
 
 /**
  * Score `code` against every algorithm and return the best match.
@@ -563,35 +836,22 @@ export function detectAlgorithm(code) {
     };
   }
 
+  const ctx = prepare(code);
   const scored = [];
   for (const algo of ALGORITHMS) {
-    let score = 0;
-    let definitive = false;
-    let hits = 0;
-
-    for (const [weight, pattern] of algo.signals) {
-      if (pattern.test(code)) {
-        score += weight;
-        hits += 1;
-        if (weight >= 9) definitive = true;
-      }
-    }
-    for (const [weight, pattern] of algo.anti || []) {
-      if (pattern.test(code)) score -= weight;
-    }
-
+    const { score, definitive, hits } = scoreAlgorithm(algo, ctx);
     if (score > 0) scored.push({ key: algo.key, name: algo.name, score, definitive, hits, explanation: algo.explanation });
   }
 
   scored.sort((a, b) => b.score - a.score);
 
-  if (scored.length === 0) {
+  if (scored.length === 0 || scored[0].score < MIN_SCORE) {
     return {
       key: null,
       name: null,
       confidence: 0,
       explanation:
-        'Could not confidently identify the algorithm. Try using standard names/variables (e.g. `pivot`, `mid`, `dp`) or add a comment naming it.',
+        'Could not confidently identify the algorithm. Try pasting the whole function, or name it after the algorithm (e.g. `quickSort`, `twoSum`).',
       alternatives: [],
     };
   }
@@ -614,7 +874,7 @@ function computeConfidence(best, margin) {
   // Diminishing-returns curve: more evidence -> higher confidence, but never a fake 100%.
   let c = Math.round((100 * best.score) / (best.score + 6));
 
-  // An explicit name match is strong evidence on its own.
+  // A matching function name is strong evidence on its own.
   if (best.definitive) c = Math.max(c, 88);
 
   // A close runner-up means the detection is genuinely ambiguous.

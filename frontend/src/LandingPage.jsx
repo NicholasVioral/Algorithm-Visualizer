@@ -17,7 +17,7 @@ const steps = [
     number: '01',
     title: 'Choose an Algorithm',
     description:
-      'Pick from 40+ algorithms — sorting, searching, graphs, and Blind 75 LeetCode problems — or paste your own code for AI-powered detection.',
+      'Pick from 50+ algorithms — sorting, searching, graphs, and Blind 75 LeetCode problems — or paste your own code to detect which algorithm it is.',
   },
   {
     number: '02',
@@ -112,7 +112,7 @@ export default function LandingPage({ onNavigate }) {
             Explore Algorithms
           </button>
           <button className="cta-secondary" onClick={() => onNavigate('ai-explainer')}>
-            Try AI Analyzer
+            Try Code Analyzer
           </button>
         </div>
       </section>

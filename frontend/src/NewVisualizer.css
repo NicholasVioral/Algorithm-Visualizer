@@ -78,66 +78,6 @@
   margin-bottom: 2rem;
 }
 
-/* Input Display */
-.input-display {
-  margin: 0 2rem 1.5rem 2rem;
-  padding: 1.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 1rem;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(8px);
-}
-
-.input-display h3 {
-  margin: 0 0 1rem 0;
-  font-family: 'Cinzel', serif;
-  font-size: 1.25rem;
-  color: rgba(255, 255, 255, 0.90);
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.input-content {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-.input-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 0.75rem 1.25rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.input-label {
-  font-weight: 700;
-  color: rgba(180, 190, 210, 0.8);
-  font-size: 1rem;
-  font-family: 'Cinzel', serif;
-}
-
-.input-value {
-  font-weight: 700;
-  color: rgba(200, 210, 230, 0.85);
-  font-size: 1rem;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-}
-
-.target-highlight {
-  background: rgba(200, 180, 120, 0.6);
-  padding: 0.25rem 0.75rem;
-  border-radius: 0.5rem;
-  color: #ffffff;
-  font-weight: 900;
-  box-shadow: 0 0 15px rgba(200, 180, 120, 0.3);
-  border: 1px solid rgba(220, 200, 140, 0.4);
-}
-
 /* Compact one-line input summary (replaces the bulky Input Data card) */
 .input-summary {
   display: flex;
@@ -220,32 +160,6 @@
   border-radius: 0.5rem;
   color: rgba(220, 200, 140, 0.9);
   font-family: 'Inter', sans-serif;
-}
-
-.detail-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem;
-  margin: 0.5rem 0;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 0.5rem;
-  border-left: 3px solid rgba(140, 160, 200, 0.4);
-}
-
-.detail-label {
-  font-weight: 600;
-  color: rgba(180, 190, 210, 0.7);
-  font-family: 'Inter', sans-serif;
-}
-
-.detail-value {
-  font-weight: 900;
-  font-size: 1.125rem;
-  color: rgba(220, 225, 240, 0.95);
-  background: rgba(100, 120, 170, 0.15);
-  padding: 0.25rem 0.75rem;
-  border-radius: 0.375rem;
 }
 
 .variables-grid {
@@ -424,7 +338,8 @@
 /* Array Bars */
 .array-bar {
   width: 80px;
-  min-height: 60px;
+  min-height: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1506,9 +1421,6 @@
     font-size: 1.5rem;
   }
 
-  .graph-container {
-    gap: 1.5rem;
-  }
 }
 
 /* Stack Visualization (for Valid Parentheses) */
@@ -2426,3 +2338,248 @@
 
 .pal-result strong { color: #34d399; }
 .pal-length { color: rgba(255,255,255,0.45); font-size: 0.85rem; }
+
+/* ── Bar chart scaling (heights come from computeBarScale in NewVisualizer.jsx) ── */
+
+/* Very short bars: a thick border would swallow the whole bar */
+.array-bar.bar-thin {
+  border-width: 1px;
+  border-radius: 0.25rem;
+}
+
+/* Number shown next to a bar that is too short to hold it */
+.bar-value-outside {
+  font-size: 1rem;
+  line-height: 1.2;
+  padding: 0.15rem 0;
+}
+
+/* Column with a positive zone, a zero baseline, and a negative zone */
+.bar-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bar-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bar-zone-positive {
+  justify-content: flex-end;
+}
+
+.bar-zone-negative {
+  justify-content: flex-start;
+}
+
+/* Zero line; extends into the gap so neighbouring segments join up */
+.bar-baseline {
+  width: calc(100% + 1.5rem);
+  height: 2px;
+  background: rgba(220, 225, 240, 0.55);
+}
+
+.has-negative .bar-zone-positive .array-bar {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Negative bars hang down from the baseline */
+.array-bar.bar-negative {
+  border-style: dashed;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.array-bar.bar-normal.bar-negative {
+  background: linear-gradient(0deg, rgba(200, 110, 90, 0.6) 0%, rgba(160, 80, 70, 0.75) 100%);
+  border-color: rgba(230, 150, 130, 0.6);
+  box-shadow: 0 4px 15px rgba(160, 80, 70, 0.3);
+}
+
+@media (max-width: 1024px) {
+  .bar-baseline {
+    width: calc(100% + 1rem);
+  }
+}
+
+/* ── Playback speed picker (next to Play) ── */
+.speed-options {
+  display: inline-flex;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.speed-btn {
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.speed-btn:last-child {
+  border-right: none;
+}
+
+.speed-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.speed-btn-active {
+  background: rgba(255, 255, 255, 0.88);
+  color: #050508;
+}
+
+.speed-btn-active:hover {
+  background: #fff;
+  color: #050508;
+}
+
+/* Dark outline behind graph labels so they stay readable where they cross an edge */
+.edge-weight,
+.distance-label {
+  paint-order: stroke;
+  stroke: #0b0b12;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+/* Distance drawn inside a node, under its id */
+.distance-label.distance-inside {
+  font-size: 12px;
+  fill: rgba(235, 240, 255, 0.95);
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 3px;
+}
+
+/* ── Step slider and keyboard hint (inside .viz-controls) ── */
+.step-scrubber {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.step-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+.step-scrubber-label {
+  min-width: 7.5rem;
+  text-align: right;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.75);
+  white-space: nowrap;
+}
+
+.shortcut-hint {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.shortcut-hint kbd {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.25rem;
+  font-family: inherit;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@media (max-width: 640px) {
+  .shortcut-hint {
+    display: none;
+  }
+}
+
+/* ── Pointer labels (FIRST/SECOND, LEFT/MID/RIGHT) above bars ──
+   Anchored to the top of their bar's column so they never cover the bar, with
+   room reserved at the top of the chart so the tallest bar's label still fits. */
+.array-display {
+  --indicator-space: 132px;
+  padding-top: var(--indicator-space);
+}
+
+.array-display .bar-indicator {
+  top: auto;
+  bottom: calc(100% + 4px);
+  gap: 0.25rem;
+}
+
+.array-display .arrow {
+  font-size: 2rem;
+  line-height: 1;
+  animation-name: bounce-small;
+}
+
+@keyframes bounce-small {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.array-display .label {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.array-display .label-value {
+  font-size: 1.2rem;
+  margin-top: 0.1rem;
+}
+
+/* ── Compact controls on short screens ──
+   The sticky controls bar is three rows tall (slider, buttons, shortcut hint).
+   On short viewports, fit the slider and buttons in one row and drop the hint
+   so the bar doesn't cover the visualization. */
+@media (max-height: 700px) {
+  .viz-controls {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin-top: 1rem;
+    bottom: 0.5rem;
+  }
+
+  .step-scrubber {
+    flex: 1 1 160px;
+    gap: 0.5rem;
+  }
+
+  .step-scrubber-label {
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+
+  .viz-controls .control-btn {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.85rem;
+  }
+
+  .viz-controls .speed-btn {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .shortcut-hint {
+    display: none;
+  }
+}
